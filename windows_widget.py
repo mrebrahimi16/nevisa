@@ -27,7 +27,6 @@ style = api("GetWindowLongW", w.LONG, w.HWND, c.c_int)
 set_style = api("SetWindowLongW", w.LONG, w.HWND, c.c_int, w.LONG)
 set_position = api("SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT)
 thread_id = api("GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))
-keyboard_layout = api("GetKeyboardLayout", c.c_void_p, w.DWORD)
 
 
 class GuiInfo(c.Structure):
@@ -84,16 +83,6 @@ def target():
     if hwnd and gui_info(thread_id(hwnd, None), c.byref(info)) and info.focus:
         return hwnd, info.focus
     return None
-
-
-def keyboard_language(destination):
-    hwnd = destination[1] if destination else foreground()
-    tid = thread_id(hwnd, None) if hwnd else 0
-    layout = keyboard_layout(tid) if tid else None
-    primary = (layout or 0) & 0x3ff
-    if primary == 0x29:
-        return "fa", False
-    return "en", primary != 0x09
 
 
 class Keyboard(c.Structure):
@@ -197,6 +186,8 @@ class LiveMicrophone:
                     self.messages.put(("result", line[1:]))
                 elif line.startswith("P"):
                     self.messages.put(("progress", int(line[1:])))
+                elif line in ("Len", "Lfa"):
+                    self.messages.put(("language", line[1:]))
             error = self.process.stderr.read().decode("utf-8", errors="replace").strip()
             code = self.process.wait()
             self.messages.put(("done", self.error or (error or "Recognition failed" if code else "")))
@@ -356,21 +347,17 @@ class Widget:
             self.destination = target()
             try:
                 selected = self.language["text"]
-                lang, fallback = (keyboard_language(self.destination) if selected == "Auto"
-                                  else ("en" if selected == "English" else "fa", False))
+                lang = "auto" if selected == "Auto" else "en" if selected == "English" else "fa"
                 self.mic = LiveMicrophone(lang, int(float(self.pause.get()) * 1000), self.messages)
             except Exception as exc:
                 self.status.set(str(exc))
                 return
             self.session_text = ""
             self.failed_insert = False
-            self.auto_language = selected == "Auto"
-            self.active_language = lang
             self.record.config(text="Stop")
             self.language.config(state="disabled")
             self.pause.config(state="disabled")
-            self.status.set("Listening: " + ("فارسی" if lang == "fa" else "English") +
-                            (" (fallback)" if fallback else ""))
+            self.status.set("Listening: " + ("Auto" if lang == "auto" else "فارسی" if lang == "fa" else "English"))
             return
         self.busy = True
         self.record.config(state="disabled")
@@ -400,6 +387,8 @@ class Widget:
             elif action == "progress" and self.busy and self.mic:
                 remaining = max(0, self.mic.captured - value) / 16000
                 self.status.set(f"Finishing: {remaining:.1f}s audio left")
+            elif action == "language" and not self.busy and not self.failed_insert:
+                self.status.set("Detected: " + ("فارسی" if value == "fa" else "English"))
             elif action == "done":
                 if self.mic and not self.busy:
                     try:
@@ -417,14 +406,6 @@ class Widget:
                     self.status.set("No speech")
                 else:
                     self.status.set("Use Copy" if self.failed_insert else "Sent")
-        if self.mic and not self.busy and self.auto_language:
-            lang, fallback = keyboard_language(self.destination)
-            if lang != self.active_language:
-                self.mic.audio.put(lang)
-                self.active_language = lang
-                if not self.failed_insert:
-                    self.status.set("Listening: " + ("فارسی" if lang == "fa" else "English") +
-                                    (" (fallback)" if fallback else ""))
         self.root.after(40, self.poll)
 
     def close(self):

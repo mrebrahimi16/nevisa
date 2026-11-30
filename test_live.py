@@ -56,16 +56,6 @@ class LiveWidgetTests(unittest.TestCase):
         self.app.end_drag(Mock())
         self.app.toggle.assert_called_once_with()
 
-    @patch.object(widget, "thread_id", return_value=123)
-    @patch.object(widget, "keyboard_layout")
-    def test_keyboard_language_uses_focused_window_thread(self, layout, thread_id):
-        for hkl, expected in ((0x0429, ("fa", False)), (0x0409, ("en", False)),
-                              (0x0401, ("en", True)), (None, ("en", True))):
-            layout.return_value = hkl
-            self.assertEqual(widget.keyboard_language((10, 20)), expected)
-        thread_id.assert_called_with(20, None)
-        layout.assert_called_with(123)
-
     @patch.object(widget, "user")
     def test_shortcut_registers_ctrl_alt_d(self, user):
         user.RegisterHotKey.return_value = 1
@@ -89,7 +79,6 @@ class LiveWidgetTests(unittest.TestCase):
         self.app.last = "old transcript"
         self.app.session_text = ""
         self.app.failed_insert = False
-        self.app.auto_language = False
 
     @patch.object(widget, "insert", return_value=True)
     @patch.object(widget, "target", return_value=(1, 2))
@@ -125,12 +114,13 @@ class LiveWidgetTests(unittest.TestCase):
         mic.messages = queue.Queue()
         mic.error = ""
         mic.process = Mock()
-        mic.process.stdout = iter([b"THello\n", b"P16000\n", b"T world.\n"])
+        mic.process.stdout = iter([b"THello\n", b"P16000\n", b"Lfa\n", b"T world.\n"])
         mic.process.stderr = io.BytesIO()
         mic.process.wait.return_value = 0
         mic.read_text()
-        self.assertEqual([mic.messages.get_nowait() for _ in range(4)],
-                         [("result", "Hello"), ("progress", 16000), ("result", " world."), ("done", "")])
+        self.assertEqual([mic.messages.get_nowait() for _ in range(5)],
+                         [("result", "Hello"), ("progress", 16000), ("language", "fa"),
+                          ("result", " world."), ("done", "")])
 
     def test_finishing_progress_and_done_restore_status(self):
         self.app.mic.captured = 80000
@@ -153,29 +143,21 @@ class LiveWidgetTests(unittest.TestCase):
         microphone.assert_called_once_with("en", 200, self.app.messages)
 
     @patch.object(widget, "LiveMicrophone")
-    @patch.object(widget, "keyboard_language", return_value=("fa", False))
     @patch.object(widget, "target", return_value=(1, 2))
-    def test_auto_language_is_selected_at_record_start(self, target, keyboard_language, microphone):
+    def test_auto_language_is_selected_at_record_start(self, target, microphone):
         self.app.busy = False
         self.app.mic = None
         self.app.language.__getitem__.return_value = "Auto"
         self.app.pause.get.return_value = "1"
         self.app.toggle()
-        keyboard_language.assert_called_once_with((1, 2))
-        microphone.assert_called_once_with("fa", 1000, self.app.messages)
-        self.app.status.set.assert_called_with("Listening: فارسی")
+        microphone.assert_called_once_with("auto", 1000, self.app.messages)
+        self.app.status.set.assert_called_with("Listening: Auto")
 
-    @patch.object(widget, "keyboard_language", return_value=("fa", False))
-    def test_auto_language_changes_while_recording(self, keyboard_language):
+    def test_recognizer_reports_language_changes_while_recording(self):
         self.app.busy = False
-        self.app.auto_language = True
-        self.app.active_language = "en"
+        self.app.messages.put(("language", "fa"))
         self.app.poll()
-        self.app.mic.audio.put.assert_called_once_with("fa")
-        self.assertEqual(self.app.active_language, "fa")
-        self.app.status.set.assert_called_with("Listening: فارسی")
-        self.app.poll()
-        self.app.mic.audio.put.assert_called_once_with("fa")
+        self.app.status.set.assert_called_with("Detected: فارسی")
 
     def test_audio_and_language_changes_keep_queue_order(self):
         mic = widget.LiveMicrophone.__new__(widget.LiveMicrophone)

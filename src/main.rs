@@ -6,9 +6,9 @@ use std::{
 use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Session, Transcription};
 
 fn recognize() -> Result<(), Box<dyn std::error::Error>> {
-    let lang = env::args().nth(1).ok_or("expected en or fa")?;
-    if !matches!(lang.as_str(), "en" | "fa") {
-        return Err("expected en or fa".into());
+    let lang = env::args().nth(1).ok_or("expected en, fa or auto")?;
+    if !matches!(lang.as_str(), "en" | "fa" | "auto") {
+        return Err("expected en, fa or auto".into());
     }
     let base = env::current_exe()?.parent().unwrap().join("models");
     let asr = fs::read(base.join("en-fa.tzf"))?;
@@ -21,7 +21,8 @@ fn recognize() -> Result<(), Box<dyn std::error::Error>> {
     if env::args().nth(2).as_deref() == Some("--stream") {
         let silence_ms: u32 = env::args().nth(3).as_deref().unwrap_or("1000").parse()?;
         if !(200..=3000).contains(&silence_ms) { return Err("pause must be 200 to 3000 ms".into()); }
-        let mut session = Session::new(&models, &[&lang], Default::default());
+        let languages: Vec<&str> = if lang == "auto" { vec!["en", "fa"] } else { vec![&lang] };
+        let mut session = Session::new(&models, &languages, Default::default());
         session.set_silence_frames(silence_ms.div_ceil(40));
         let mut input = io::stdin().lock();
         let mut output = io::stdout().lock();
@@ -60,14 +61,21 @@ fn recognize() -> Result<(), Box<dyn std::error::Error>> {
                 .map(|v| i16::from_le_bytes([v[0], v[1]]) as f32 / 32768.0).collect();
             let events = if used == 0 { session.finish() } else { session.push(&audio) };
             for event in events {
-                if let Event::Commit(words) = event {
-                    let mut text = String::new();
-                    for word in words {
-                        if !first && !word.join { text.push(' '); }
-                        first = false;
-                        text.push_str(&word.text);
-                    }
-                    if !text.is_empty() { writeln!(output, "T{text}")?; output.flush()?; }
+                match event {
+                    Event::Commit(words) => {
+                        let mut text = String::new();
+                        for word in words {
+                            if !first && !word.join { text.push(' '); }
+                            first = false;
+                            text.push_str(&word.text);
+                        }
+                        if !text.is_empty() { writeln!(output, "T{text}")?; output.flush()?; }
+                    },
+                    Event::Language(code) if lang == "auto" => {
+                        writeln!(output, "L{code}")?;
+                        output.flush()?;
+                    },
+                    _ => {},
                 }
             }
             processed += used / 2;
@@ -83,6 +91,7 @@ fn recognize() -> Result<(), Box<dyn std::error::Error>> {
         }
         return Ok(());
     }
+    if lang == "auto" { return Err("auto requires --stream".into()); }
     let mut bytes = Vec::new();
     io::stdin().read_to_end(&mut bytes)?;
     if bytes.len() % 2 != 0 {
