@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DeskDict
+Comment=Dictate in English or Persian
+Exec=deskdict
+Icon=audio-input-microphone
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=Speech;Dictation;Persian;

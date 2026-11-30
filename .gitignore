@@ -1,0 +1,10 @@
+/target/
+/build/
+/dist/
+*.spec
+__pycache__/
+/.venv/
+/.python/
+/rustup-init.exe
+/*.rar
+!/Cargo.lock
