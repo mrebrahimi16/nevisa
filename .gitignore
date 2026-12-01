@@ -1,6 +1,7 @@
 /target/
 /build/
 /dist/
+/_MEI*/
 *.spec
 __pycache__/
 /.venv/

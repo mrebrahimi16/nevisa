@@ -2,6 +2,7 @@ import ctypes as c
 from ctypes import wintypes as w
 import base64
 import math
+import os
 import queue
 import struct
 import subprocess
@@ -10,7 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 import zlib
 
-from core import ENGINE
+from core import ENGINE, input_stream
 
 user = c.WinDLL("user32", use_last_error=True)
 
@@ -129,7 +130,6 @@ def shortcut(messages):
 
 class LiveMicrophone:
     def __init__(self, language, pause_ms, messages):
-        import sounddevice as sd
         self.messages = messages
         self.audio = queue.Queue()
         self.error = ""
@@ -138,8 +138,7 @@ class LiveMicrophone:
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                         creationflags=subprocess.CREATE_NO_WINDOW)
         try:
-            self.stream = sd.RawInputStream(samplerate=16000, channels=1, dtype="int16",
-                                            callback=self.receive)
+            self.stream = input_stream(self.receive)
             self.stream.start()
         except BaseException:
             if hasattr(self, "stream"):
@@ -210,44 +209,43 @@ class Widget:
         self.root.title("DeskDict")
         self.root.attributes("-topmost", True)
         self.root.resizable(False, False)
-        self.root.configure(bg="#172331")
-        panel = self.panel = tk.Frame(self.root, bg="#172331", padx=14, pady=12)
+        self.root.configure(bg="#f5f5f5")
+        ui_style = ttk.Style(self.root)
+        if "vista" in ui_style.theme_names():
+            ui_style.theme_use("vista")
+        ui_style.configure("Settings.TButton", font=("Segoe UI", 10), padding=(8, 4))
+        panel = self.panel = tk.Frame(self.root, bg="#f5f5f5", padx=16, pady=14)
         panel.pack(fill="both", expand=True)
-        header = tk.Frame(panel, bg="#172331")
+        header = tk.Frame(panel, bg="#f5f5f5")
         header.pack(fill="x")
-        tk.Label(header, text="DeskDict", font=("Segoe UI", 12, "bold"),
-                 fg="#f4f8fc", bg="#172331", anchor="w").pack(side="left")
-        tk.Button(header, text="Dot", command=self.toggle_view, font=("Segoe UI", 9),
-                  bg="#26394a", fg="#dceaf3", activebackground="#375064", activeforeground="white",
-                  relief="flat", padx=7, bd=0).pack(side="right")
-        tk.Label(panel, text="Offline dictation", font=("Segoe UI", 9),
-                 fg="#b4c4d5", bg="#172331", anchor="w").pack(fill="x", pady=(0, 10))
-        self.record = tk.Button(panel, text="Record", command=self.toggle, font=("Segoe UI", 10, "bold"),
-                                bg="#287e82", fg="white", activebackground="#35999b", activeforeground="white",
-                                relief="flat", padx=12, pady=6)
+        tk.Label(header, text="Dictation", font=("Segoe UI", 15, "bold"),
+                 fg="#1a1a1a", bg="#f5f5f5", anchor="w").pack(side="left")
+        ttk.Button(header, text="Dot", command=self.toggle_view, style="Settings.TButton").pack(side="right")
+        tk.Label(panel, text="DeskDict  ·  Offline voice typing", font=("Segoe UI", 9),
+                 fg="#616161", bg="#f5f5f5", anchor="w").pack(fill="x", pady=(2, 12))
+        self.record = ttk.Button(panel, text="Record", command=self.toggle, style="Settings.TButton")
         self.record.pack(fill="x", pady=(0, 10))
-        row = tk.Frame(panel, bg="#172331")
+        row = tk.Frame(panel, bg="#f5f5f5")
         row.pack(fill="x")
-        self.language = tk.Button(row, text="Auto", command=self.switch, width=9, relief="flat",
-                                  bg="#26394a", fg="#f4f8fc", activebackground="#375064",
-                                  activeforeground="white", disabledforeground="#8294a4", pady=4)
+        self.language = ttk.Button(row, text="Auto", command=self.switch, width=9, style="Settings.TButton")
         self.language.pack(side="left")
-        self.copy = tk.Button(row, text="Copy", command=self.copy_last, state="disabled", width=7, relief="flat",
-                              bg="#26394a", fg="#f4f8fc", activebackground="#375064",
-                              activeforeground="white", disabledforeground="#8294a4", pady=4)
+        self.copy = ttk.Button(row, text="Copy", command=self.copy_last, state="disabled", width=7,
+                               style="Settings.TButton")
         self.copy.pack(side="right")
-        settings = tk.Frame(panel, bg="#172331")
+        settings = tk.Frame(panel, bg="#f5f5f5")
         settings.pack(fill="x", pady=(12, 0))
-        tk.Label(settings, text="Pause (seconds)", font=("Segoe UI", 9), fg="#e1ebf3",
-                 bg="#172331").pack(side="left")
+        tk.Label(settings, text="Pause (seconds)", font=("Segoe UI", 10), fg="#1a1a1a",
+                 bg="#f5f5f5").pack(side="left")
         self.pause = ttk.Combobox(settings, values=("0.2", "0.3", "0.5", "1", "2", "3"), width=4, state="readonly")
         self.pause.set("1")
         self.pause.pack(side="right")
+        ttk.Button(panel, text="Windows sound settings", command=self.open_sound_settings,
+                   style="Settings.TButton").pack(fill="x", pady=(12, 0))
         tk.Label(panel, text="Ctrl+Alt+D  ·  Start / Stop\nDot: click to record · right-click to open", font=("Segoe UI", 8),
-                 fg="#b4c4d5", bg="#172331", anchor="w", justify="left", wraplength=210).pack(fill="x", pady=(10, 0))
+                 fg="#616161", bg="#f5f5f5", anchor="w", justify="left", wraplength=230).pack(fill="x", pady=(10, 0))
         self.status = tk.StringVar(value="Ready")
-        tk.Label(panel, textvariable=self.status, font=("Segoe UI", 9), fg="#b4c4d5", bg="#172331",
-                 anchor="w", justify="left", width=24, wraplength=205).pack(fill="x", pady=(12, 0))
+        tk.Label(panel, textvariable=self.status, font=("Segoe UI", 9), fg="#1a1a1a", bg="#f5f5f5",
+                 anchor="nw", justify="left", width=28, height=3, wraplength=230).pack(fill="x", pady=(12, 0))
         self.dot = tk.Canvas(self.root, width=44, height=44, bg="#010203", highlightthickness=0, cursor="hand2")
         self.dot_images = {name: tk.PhotoImage(data=dot_image(color)) for name, color in (
             ("idle", (40, 126, 130)), ("recording", (200, 79, 91)), ("processing", (200, 132, 43)))}
@@ -313,7 +311,7 @@ class Widget:
         else:
             self.dot.pack_forget()
             self.root.attributes("-transparentcolor", "")
-            self.root.configure(bg="#172331")
+            self.root.configure(bg="#f5f5f5")
             self.root.overrideredirect(False)
             self.panel.pack(fill="both", expand=True)
         self.root.geometry("")
@@ -334,6 +332,12 @@ class Widget:
     def switch(self):
         choices = ("Auto", "English", "فارسی")
         self.language.config(text=choices[(choices.index(self.language["text"]) + 1) % len(choices)])
+
+    def open_sound_settings(self):
+        try:
+            os.startfile("ms-settings:sound")
+        except OSError as exc:
+            self.status.set(str(exc))
 
     def copy_last(self):
         self.root.clipboard_clear()

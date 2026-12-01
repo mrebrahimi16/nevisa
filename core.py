@@ -12,15 +12,24 @@ BASE = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resol
 ENGINE = BASE / ("deskdict-engine.exe" if WINDOWS else "deskdict-engine")
 
 
+def input_stream(callback):
+    import sounddevice as sd
+    if sd.default.device[0] == -1:
+        # PortAudio caches devices, so refresh after a microphone is connected.
+        sd._terminate()
+        sd._initialize()
+    if sd.default.device[0] == -1:
+        raise RuntimeError("No default microphone. Select one in Windows sound settings and try again.")
+    return sd.RawInputStream(samplerate=16000, channels=1, dtype="int16", callback=callback)
+
+
 class Microphone:
     def __init__(self):
         self.audio = tempfile.TemporaryFile()
         self.error = ""
         try:
             if WINDOWS:
-                import sounddevice as sd
-                self.stream = sd.RawInputStream(samplerate=16000, channels=1, dtype="int16",
-                                                callback=self.receive)
+                self.stream = input_stream(self.receive)
                 self.stream.start()
             else:
                 self.process = subprocess.Popen(

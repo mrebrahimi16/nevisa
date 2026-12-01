@@ -2,14 +2,44 @@ import base64
 import queue
 import io
 import struct
+import sys
 import unittest
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, PropertyMock, patch
 import zlib
 
+import core
 import windows_widget as widget
 
 
 class LiveWidgetTests(unittest.TestCase):
+    def test_microphone_refreshes_when_no_default_device_was_cached(self):
+        sounddevice = MagicMock()
+        type(sounddevice.default).device = PropertyMock(side_effect=[(-1, -1), (2, 3)])
+        with patch.dict(sys.modules, {"sounddevice": sounddevice}):
+            callback = Mock()
+            self.assertIs(core.input_stream(callback), sounddevice.RawInputStream.return_value)
+        sounddevice._terminate.assert_called_once_with()
+        sounddevice._initialize.assert_called_once_with()
+        sounddevice.RawInputStream.assert_called_once_with(samplerate=16000, channels=1, dtype="int16", callback=callback)
+
+    def test_missing_microphone_has_actionable_error(self):
+        sounddevice = MagicMock()
+        sounddevice.default.device = (-1, -1)
+        with patch.dict(sys.modules, {"sounddevice": sounddevice}):
+            with self.assertRaisesRegex(RuntimeError, "No default microphone"):
+                core.input_stream(Mock())
+        sounddevice.RawInputStream.assert_not_called()
+
+    @patch.object(widget.os, "startfile")
+    def test_sound_settings_button_opens_windows_sound_settings(self, startfile):
+        self.app.open_sound_settings()
+        startfile.assert_called_once_with("ms-settings:sound")
+
+    @patch.object(widget.os, "startfile", side_effect=OSError("Cannot open settings"))
+    def test_sound_settings_error_is_shown(self, startfile):
+        self.app.open_sound_settings()
+        self.app.status.set.assert_called_with("Cannot open settings")
+
     def test_dock_uses_work_area_and_stays_on_screen(self):
         self.assertEqual(widget.dock_position(widget.w.RECT(0, 0, 1920, 1040), 220, 200), (1688, 420))
         self.assertEqual(widget.dock_position(widget.w.RECT(0, 0, 100, 100), 220, 200), (0, 0))
