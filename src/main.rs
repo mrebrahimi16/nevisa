@@ -1,9 +1,9 @@
 use std::{
-    env, fs,
+    env,
     io::{self, Read, Write},
     process::ExitCode,
 };
-use tinyasr::{DEFAULT_BEAM, Event, Files, Models, Session, Transcription};
+use tinyasr::{DEFAULT_BEAM, Event, Session, Transcription};
 
 fn recognize() -> Result<(), Box<dyn std::error::Error>> {
     let lang = env::args().nth(1).ok_or("expected en, fa or auto")?;
@@ -11,13 +11,7 @@ fn recognize() -> Result<(), Box<dyn std::error::Error>> {
         return Err("expected en, fa or auto".into());
     }
     let base = env::current_exe()?.parent().unwrap().join("models");
-    let asr = fs::read(base.join("en-fa.tzf"))?;
-    let vad = fs::read(base.join("silero_vad.onnx"))?;
-    let mut models = Models::load(Files {
-        asr: &asr,
-        vad: &vad,
-    })?;
-    models.set_threads(std::thread::available_parallelism().map_or(1, |n| n.get().min(4)));
+    let models = deskdict_engine::load_models(&base)?;
     if env::args().nth(2).as_deref() == Some("--stream") {
         let silence_ms: u32 = env::args().nth(3).as_deref().unwrap_or("1000").parse()?;
         if !(200..=3000).contains(&silence_ms) { return Err("pause must be 200 to 3000 ms".into()); }
