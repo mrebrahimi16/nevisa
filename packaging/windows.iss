@@ -21,6 +21,7 @@ Source: "..\dist\DeskDict\models\en-fa.tzf"; DestDir: "{app}\models"; Flags: ign
 Source: "..\dist\DeskDict\models\silero_vad.onnx"; DestDir: "{app}\models"; Flags: ignoreversion
 Source: "..\dist\DeskDict\LICENSE"; DestDir: "{app}"
 Source: "..\dist\DeskDict\README.md"; DestDir: "{app}"
+Source: "..\dist\DeskDict\README.fa.md"; DestDir: "{app}"
 
 [Icons]
 Name: "{userprograms}\DeskDict\DeskDict"; Filename: "{app}\DeskDict.exe"

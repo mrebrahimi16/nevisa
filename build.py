@@ -17,7 +17,7 @@ shutil.copy2(root / "target" / "release" / engine, out / engine)
 for name in ("en-fa.tzf", "silero_vad.onnx"):
     with gzip.open(root / "models" / (name + ".gz"), "rb") as src, (out / "models" / name).open("wb") as dst:
         shutil.copyfileobj(src, dst)
-for name in ("README.md", "LICENSE"):
+for name in ("README.md", "README.fa.md", "LICENSE"):
     shutil.copy2(root / name, out / name)
 if windows:
     for name, source, mode in [("DeskDict", "windows_widget.py", "--windowed"),

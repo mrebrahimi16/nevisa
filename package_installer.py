@@ -34,7 +34,8 @@ def build_deb():
         write(desktop, (ROOT / "packaging/deskdict.desktop").read_text())
         docs = root / "usr/share/doc/deskdict"
         write(docs / "copyright", (ROOT / "LICENSE").read_text())
-        write(docs / "README.md", (ROOT / "README.md").read_text())
+        for name in ("README.md", "README.fa.md"):
+            write(docs / name, (ROOT / name).read_text(encoding="utf-8"))
         write(root / "DEBIAN/control", f"""Package: deskdict
 Version: 0.1.0
 Architecture: {arch}
