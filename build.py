@@ -23,7 +23,8 @@ if windows:
     for name, source, mode in [("DeskDict", "windows_widget.py", "--windowed"),
                                ("dictate", "core.py", "--console")]:
         subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile",
-                        mode, "--collect-all", "sounddevice", "--collect-all", "_sounddevice_data",
+                        mode, "--icon", str(root / "assets" / "deskdict.ico"),
+                        "--collect-all", "sounddevice", "--collect-all", "_sounddevice_data",
                         "--distpath", str(out), "--name", name, source], cwd=root, check=True)
 else:
     for name in ("core.py", "linux_widget.py", "DeskDict", "dictate"):
