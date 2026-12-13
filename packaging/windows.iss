@@ -14,15 +14,13 @@ UninstallDisplayIcon={app}\DeskDict.exe
 WizardStyle=modern
 
 [Files]
-Source: "..\dist\DeskDict\DeskDict.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\dist\DeskDict\dictate.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\dist\DeskDict\deskdict-engine.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\dist\DeskDict\models\en-fa.tzf"; DestDir: "{app}\models"; Flags: ignoreversion
-Source: "..\dist\DeskDict\models\silero_vad.onnx"; DestDir: "{app}\models"; Flags: ignoreversion
-Source: "..\dist\DeskDict\LICENSE"; DestDir: "{app}"
-Source: "..\dist\DeskDict\README.md"; DestDir: "{app}"
-Source: "..\dist\DeskDict\README.fa.md"; DestDir: "{app}"
+Source: "..\dist\DeskDict-Rust\DeskDict.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\DeskDict-Rust\models\en-fa.tzf"; DestDir: "{app}\models"; Flags: ignoreversion
+Source: "..\dist\DeskDict-Rust\models\silero_vad.onnx"; DestDir: "{app}\models"; Flags: ignoreversion
+Source: "..\dist\DeskDict-Rust\LICENSE"; DestDir: "{app}"
+Source: "..\dist\DeskDict-Rust\README.md"; DestDir: "{app}"
+Source: "..\dist\DeskDict-Rust\README.fa.md"; DestDir: "{app}"
 
 [Icons]
 Name: "{userprograms}\DeskDict\DeskDict"; Filename: "{app}\DeskDict.exe"
-Name: "{userprograms}\DeskDict\DeskDict CLI"; Filename: "{cmd}"; Parameters: "/K dictate.exe --help"; WorkingDir: "{app}"
+Name: "{userprograms}\DeskDict\DeskDict CLI"; Filename: "{cmd}"; Parameters: "/K DeskDict.exe --help"; WorkingDir: "{app}"

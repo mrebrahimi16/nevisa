@@ -1,6 +1,6 @@
 # DeskDict
 
-[?????](README.fa.md)
+[فارسی](README.fa.md)
 
 DeskDict is an offline English and Persian dictation application for Windows and Ubuntu GNOME. It uses [TinyASR](https://github.com/dkaraush/tinyasr) for recognition and Silero VAD for voice activity detection. Audio and recognition stay on the device.
 
@@ -18,11 +18,13 @@ Windows automatic detection chooses English or Persian from speech and can chang
 
 ## Windows
 
-Keep `DeskDict.exe`, `dictate.exe`, `deskdict-engine.exe`, and the `models` directory together. Double-click `DeskDict.exe`. Recipients of the portable build do not need to install Python or Rust. Alternatively, use the Windows installer and open DeskDict from Start.
+Double-click `DeskDict.exe` to open the panel. Keep its adjacent `models` folder when moving the portable build. The same x64 executable provides the GUI, CLI and recognizer. Users need neither Python nor Rust. A console window may briefly appear on launch because the executable supports standard terminal input and output.
 
-Choose the default microphone in Windows sound settings and allow microphone access for desktop apps. Choose a language and pause, focus the destination field, then press Record or Ctrl+Alt+D. Keep the field focused. Click **Dot** for a compact button: drag to move it, left-click to record or stop, and right-click to reopen the panel. **Copy** retains the session transcript when insertion is unavailable.
+Choose the default microphone in Sound settings and allow microphone access for desktop apps. Click the language button to cycle through Auto, English and فارسی. Click the pause value to cycle through 0.2, 0.3, 0.5, 1, 2 and 3 seconds. The default is 1 second.
 
-Windows uses Unicode input events. Elevated applications may reject input from a non-elevated DeskDict; some editors and controls handle input differently. The panel does not reserve desktop space. The packaged Python application may extract temporary files to the system drive when it starts.
+Focus the destination field and press **Record** or **Ctrl+Alt+D**. Click **Dot** for a compact button. Drag to move it, left-click to start or stop recording, and right-click to reopen the panel. Teal means ready, red means recording and amber means finishing.
+
+DeskDict checks the foreground window and focused control before sending each phrase as Unicode input. If they differ from the original destination or sending fails, automatic insertion stops for that session. **Copy** retains the full transcript. Some editors share a single native control across fields and elevated apps can reject input. Stop flushes pending speech. Wait for the result before closing.
 
 ## Ubuntu GNOME
 
@@ -34,18 +36,23 @@ The widget runs through XWayland and uses AT-SPI to insert into the focused acce
 
 ## Command-line interface
 
-From the portable folder run `dictate.exe` on Windows or `./dictate` on Linux:
+From the portable Windows folder in PowerShell, run
 
-```text
-dictate --lang en
-dictate --lang fa --wav speech.wav
+```powershell
+.\DeskDict.exe --cli --lang en
+.\DeskDict.exe --cli --lang fa --wav speech.wav
+.\DeskDict.exe --help
 ```
+
+On Linux use `./dictate --lang en` or `./dictate --lang fa --wav speech.wav`.
 
 Without `--wav`, speak after the prompt and press Enter to finish. Results are printed to standard output. WAV input must be mono, 16 kHz, signed 16-bit PCM. The CLI accepts English or Persian and defaults to English. The installed Linux command is `deskdict-cli`.
 
 ## Architecture
 
-Python handles the interface, microphone and text insertion. Windows uses Tk, PortAudio through `sounddevice`, and Windows APIs. Linux uses GTK/AT-SPI through PyGObject and `pw-record`. The frontend starts the Rust `deskdict-engine` as a separate process. The engine loads `models/en-fa.tzf` and `models/silero_vad.onnx` relative to its executable, runs TinyASR, and uses at most four worker threads. Windows sends framed 16 kHz PCM for streaming recognition; the Linux widget and CLI send recorded PCM for one-shot transcription. Models load when the engine starts.
+Windows uses a native Win32 dialog and an event-driven Rust message loop. While recording, WinMM captures mono 16 kHz PCM in 100 ms blocks. A worker feeds them directly to TinyASR. If processing falls about a minute behind, capture stops and reports an error. Models are released after recognition. The CLI uses full-context decoding and buffers the recording in memory.
+
+Linux uses Python, GTK/AT-SPI through PyGObject and `pw-record`. Its frontend passes recorded audio to a separate Rust `deskdict-engine` process. Both platforms read `models/en-fa.tzf` and `models/silero_vad.onnx` relative to the executable and configure up to four TinyASR threads.
 
 ## Build from source
 
@@ -60,15 +67,16 @@ python3 build.py
 
 For a Debian package, also install `dpkg-deb` and run `python3 package_installer.py`. The portable Linux folder still requires system Python and desktop libraries. Build for the target CPU architecture and a compatible glibc.
 
-**Windows:** Install Python 3 with Tcl/Tk, Rust and a compatible C linker. Install `pyinstaller` and `sounddevice` into the Python environment, then run:
+**Windows x64** requires Rust with a matching linker and resource compiler on PATH. The GNU build uses MinGW GCC and windres. The MSVC configuration uses link.exe and rc.exe. The packaging script uses only the Python 3 standard library.
 
 ```powershell
-.\.venv\Scripts\python build.py
-.\dist\DeskDict\DeskDict.exe
+python build.py
+.\dist\DeskDict-Rust\DeskDict.exe
+cargo test --locked --offline --features windows-app
 ```
 
-The Rust target and linker must match, such as MSVC Rust with MSVC build tools or GNU Rust with a compatible MinGW linker. For an installer, install Inno Setup 6.3 or later and run `.\.venv\Scripts\python package_installer.py`. These dependency installations are separate from the offline build itself. PyInstaller may use `TEMP` and `TMP`; choose a drive with enough free space before building.
+The portable output is `dist/DeskDict-Rust`. For an optional installer use Inno Setup 6.3+ and `python package_installer.py`. The source repository includes instructions in `tools/README.md` for CPU and memory measurements against the earlier Python build.
 
 ## Source and licenses
 
-DeskDict and the vendored TinyASR code are GPL-3.0-or-later; see [LICENSE](LICENSE). TinyASR and the bundled model assets originate from upstream commit `e034289132667fa8e87dd8d474a4dc59d447b2dc`. See [the vendored TinyASR README](vendor/tinyasr/README.md) for model, dataset and Silero VAD attribution. Distributors should review and satisfy the applicable source distribution and license requirements.
+DeskDict and the vendored TinyASR code are GPL-3.0-or-later; see [LICENSE](LICENSE). TinyASR and the bundled model assets originate from upstream commit `e034289132667fa8e87dd8d474a4dc59d447b2dc`. See [the TinyASR README](https://github.com/dkaraush/tinyasr/blob/e034289132667fa8e87dd8d474a4dc59d447b2dc/README.md) for model, dataset and Silero VAD attribution. Distributors should review and satisfy the applicable source distribution and license requirements.

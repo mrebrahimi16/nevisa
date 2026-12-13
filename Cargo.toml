@@ -3,6 +3,15 @@ name = "deskdict-engine"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
+default-run = "deskdict-engine"
+
+[features]
+windows-app = []
+
+[[bin]]
+name = "DeskDict"
+path = "src/windows/main.rs"
+required-features = ["windows-app"]
 
 [dependencies]
 tinyasr = {path = "vendor/tinyasr"}

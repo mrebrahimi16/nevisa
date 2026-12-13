@@ -1,0 +1,310 @@
+use crate::{
+    dot::{self, Point},
+    live::{LANGUAGES, Live, PAUSES, UPDATE, Update},
+    win::*,
+};
+use std::{process::ExitCode, sync::atomic::Ordering};
+
+const COMMAND: u32 = 0x8001;
+const HOTKEY: u32 = 0x0312;
+const WM_CLOSE: u32 = 0x0010;
+const WM_COMMAND: u32 = 0x0111;
+const WM_MOUSEACTIVATE: u32 = 0x0021;
+const WM_MOUSEMOVE: u32 = 0x0200;
+const WM_LBUTTONDOWN: u32 = 0x0201;
+const WM_LBUTTONUP: u32 = 0x0202;
+const WM_RBUTTONUP: u32 = 0x0205;
+const WM_CAPTURECHANGED: u32 = 0x0215;
+const DOT: i32 = 101;
+const RECORD: i32 = 102;
+const LANGUAGE: i32 = 103;
+const PAUSE: i32 = 104;
+const SOUND: i32 = 105;
+const COPY: i32 = 106;
+const STATUS: i32 = 108;
+
+// Keep state in the message loop so synchronous Win32 callbacks cannot borrow it twice.
+unsafe extern "system" fn dialog(hwnd: isize, msg: u32, w: usize, _: isize) -> isize {
+    let action = match msg {
+        WM_MOUSEACTIVATE => {
+            unsafe { SetWindowLongPtrW(hwnd, 0, 3); } // DWLP_MSGRESULT = MA_NOACTIVATE
+            return 1;
+        }
+        WM_COMMAND if w >> 16 == 0 => w & 0xffff,
+        WM_CLOSE => 2,
+        _ => return 0,
+    };
+    unsafe { PostMessageW(hwnd, COMMAND, action, 0); }
+    1
+}
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn SetWindowLongPtrW(hwnd: isize, index: i32, value: isize) -> isize;
+}
+
+fn place(hwnd: isize, side: Option<i32>) {
+    unsafe {
+        let mut area = [0; 4];
+        let mut rect = [0; 4];
+        SystemParametersInfoW(0x0030, 0, &mut area, 0);
+        GetWindowRect(hwnd, &mut rect);
+        let width = side.unwrap_or(rect[2] - rect[0]);
+        let height = side.unwrap_or(rect[3] - rect[1]);
+        let x = (area[2] - width - 12).max(area[0]);
+        let y = ((area[1] + area[3] - height) / 2).max(area[1]);
+        SetWindowPos(hwnd, -1, x, y, width, height, 0x10);
+    }
+}
+
+struct Drag {
+    from: Point,
+    origin: Point,
+    moved: bool,
+}
+
+#[derive(Default)]
+struct Transcript {
+    destination: Option<Target>,
+    last: String,
+    fresh: bool,
+    failed: bool,
+}
+
+impl Transcript {
+    fn begin(&mut self, destination: Option<Target>) {
+        self.destination = destination;
+        self.fresh = true;
+        self.failed = false;
+    }
+
+    fn append(&mut self, text: &str, focus: Option<Target>, send: impl FnOnce(&str) -> bool) {
+        if self.fresh {
+            self.last.clear();
+            self.fresh = false;
+        }
+        self.last.push_str(text);
+        self.failed |= self.destination.is_none() || self.destination != focus;
+        if !self.failed { self.failed = !send(text); }
+    }
+
+    fn status(&self) -> &'static str {
+        if self.fresh { "No speech" } else if self.failed { "Use Copy" } else { "Sent" }
+    }
+}
+
+#[derive(Default)]
+struct App {
+    panel: isize,
+    dot: isize,
+    mini: bool,
+    drag: Option<Drag>,
+    language: usize,
+    pause: usize,
+    mic: Option<Live>,
+    finishing: bool,
+    transcript: Transcript,
+}
+
+impl App {
+    fn label(&self, id: i32, text: &str) {
+        unsafe { SetDlgItemTextW(self.panel, id, wide(text).as_ptr()); }
+    }
+
+    fn enable(&self, id: i32, enable: bool) {
+        unsafe { EnableWindow(GetDlgItem(self.panel, id), enable as i32); }
+    }
+
+    fn refresh(&mut self) {
+        let active = self.mic.is_some();
+        self.label(RECORD, if active { "&Stop" } else { "&Record" });
+        self.enable(RECORD, !self.finishing);
+        self.enable(PAUSE, !active);
+        self.enable(LANGUAGE, !active);
+        if self.mini {
+            let color = if self.finishing { [200, 132, 43] }
+                else if active { [200, 79, 91] } else { [23, 126, 128] };
+            if let Err(e) = dot::paint(self.dot, color) {
+                self.mini = false;
+                self.label(STATUS, &e.to_string());
+            }
+        }
+        unsafe {
+            ShowWindow(if self.mini { self.panel } else { self.dot }, 0);
+            ShowWindow(if self.mini { self.dot } else { self.panel }, 4);
+        }
+    }
+
+    fn toggle(&mut self) {
+        if self.finishing { return; }
+        if let Some(mic) = &self.mic {
+            self.finishing = true;
+            mic.stop.store(true, Ordering::Release);
+            self.label(STATUS, "Finishing…");
+        } else {
+            let destination = target();
+            match Live::start(self.panel, self.language, PAUSES[self.pause]) {
+                Err(e) => { self.label(STATUS, &e.to_string()); return; }
+                Ok(mic) => self.mic = Some(mic),
+            }
+            self.transcript.begin(destination);
+            self.label(STATUS, &format!("Listening: {}", LANGUAGES[self.language]));
+        }
+        self.refresh();
+    }
+
+    fn update(&mut self) {
+        while let Some(event) = self.mic.as_ref().and_then(|m| m.updates.try_recv().ok()) {
+            match event {
+                Update::Text(text) => {
+                    self.transcript.append(&text, target(), insert);
+                    self.enable(COPY, true);
+                    if !self.finishing { self.label(STATUS, self.transcript.status()); }
+                }
+                Update::Language(name) if !self.finishing && !self.transcript.failed =>
+                    self.label(STATUS, &format!("Detected: {name}")),
+                Update::Remaining(seconds) if seconds > 0. =>
+                    self.label(STATUS, &format!("Finishing: {seconds:.1}s audio left")),
+                Update::Done(result) => {
+                    self.mic = None;
+                    self.finishing = false;
+                    if result.is_err() { self.mini = false; }
+                    self.label(STATUS, result.as_ref().err().map(String::as_str)
+                        .unwrap_or_else(|| self.transcript.status()));
+                    self.refresh();
+                }
+                _ => (),
+            }
+        }
+    }
+
+    fn command(&mut self, id: i32) {
+        match id {
+            DOT => {
+                self.mini = !self.mini;
+                self.refresh();
+            }
+            RECORD => self.toggle(),
+            LANGUAGE if self.mic.is_none() => {
+                self.language = (self.language + 1) % LANGUAGES.len();
+                self.label(LANGUAGE, LANGUAGES[self.language]);
+            }
+            PAUSE if self.mic.is_none() => {
+                self.pause = (self.pause + 1) % PAUSES.len();
+                self.label(PAUSE, &format!("{} s", PAUSES[self.pause] as f32 / 1000.));
+            }
+            SOUND => unsafe {
+                if ShellExecuteW(self.panel, 0, wide("ms-settings:sound").as_ptr(), 0, 0, 1) <= 32 {
+                    self.label(STATUS, "Cannot open Windows sound settings");
+                }
+            },
+            COPY if !self.transcript.last.is_empty() => {
+                let copied = copy(self.panel, &self.transcript.last);
+                self.label(STATUS, if copied { "Copied" } else { "Clipboard busy. Try again." });
+            }
+            _ => (),
+        }
+    }
+
+    fn mouse(&mut self, msg: &Message) {
+        unsafe {
+            match msg.id {
+                WM_RBUTTONUP => self.command(DOT),
+                WM_LBUTTONDOWN => {
+                    let mut rect = [0; 4];
+                    GetWindowRect(self.dot, &mut rect);
+                    self.drag = Some(Drag {
+                        from: msg.point,
+                        origin: Point { x: rect[0], y: rect[1] },
+                        moved: false,
+                    });
+                    SetCapture(self.dot);
+                }
+                WM_MOUSEMOVE => if let Some(drag) = &mut self.drag {
+                    let dx = msg.point.x - drag.from.x;
+                    let dy = msg.point.y - drag.from.y;
+                    drag.moved |= dx.abs() >= 5 || dy.abs() >= 5;
+                    if drag.moved {
+                        SetWindowPos(self.dot, 0, drag.origin.x + dx, drag.origin.y + dy, 0, 0, 0x15);
+                    }
+                },
+                WM_LBUTTONUP => {
+                    ReleaseCapture();
+                    if self.drag.take().is_some_and(|d| !d.moved) { self.toggle(); }
+                }
+                WM_CAPTURECHANGED => self.drag = None,
+                _ => (),
+            }
+        }
+    }
+}
+
+pub fn run() -> ExitCode {
+    unsafe {
+        // Keep normal terminal semantics for CLI launches. GUI mode needs no console.
+        FreeConsole();
+        let module = GetModuleHandleW(0);
+        let panel = CreateDialogParamW(module, 100, 0, dialog, 0);
+        let dot = CreateDialogParamW(module, 110, 0, dialog, 0);
+        if panel == 0 || dot == 0 {
+            let error = std::io::Error::last_os_error();
+            MessageBoxW(0, wide(&format!("Cannot open DeskDict. {error}")).as_ptr(),
+                        wide("DeskDict").as_ptr(), 16);
+            return ExitCode::FAILURE;
+        }
+        let mut app = App { panel, dot, pause: 3, ..Default::default() };
+        let icon = LoadIconW(module, 1);
+        SendMessageW(panel, 0x80, 1, icon);
+        SendMessageW(panel, 0x80, 0, icon);
+        place(panel, None);
+        place(dot, Some(dot::SIDE));
+        if RegisterHotKey(panel, 1, 0x4003, b'D' as u32) == 0 {
+            app.label(107, "Ctrl+Alt+D busy. Use Record.");
+        }
+        app.refresh();
+        let mut msg = Message::default();
+        loop {
+            match GetMessageW(&mut msg, 0, 0, 0) {
+                -1 => return ExitCode::FAILURE,
+                0 => break,
+                _ => (),
+            }
+            match msg.id {
+                COMMAND if msg.w == 2 => break,
+                COMMAND => app.command(msg.w as i32),
+                HOTKEY => app.toggle(),
+                UPDATE => app.update(),
+                _ => {
+                    if msg.window == dot { app.mouse(&msg); }
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+        }
+        if let Some(mic) = app.mic {
+            mic.stop.store(true, Ordering::Release);
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lost_focus_stops_insertion_for_the_session_but_copy_keeps_all_words() {
+        let mut text = Transcript::default();
+        let target = Some((1, 2));
+        text.begin(target);
+        text.append("Hello", target, |_| true);
+        text.append(" سلام", Some((1, 3)), |_| panic!("focus changed"));
+        text.append("!", target, |_| panic!("must not resume"));
+        assert_eq!(text.status(), "Use Copy");
+        text.begin(None);
+        assert_eq!(text.status(), "No speech");
+        assert_eq!(text.last, "Hello سلام!");
+        text.append("New", None, |_| panic!("no target"));
+        assert_eq!(text.last, "New");
+    }
+}
