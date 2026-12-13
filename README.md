@@ -20,7 +20,9 @@ The repository includes the Rust recognition library and both compressed models.
 
 Double-click `DeskDict.exe` to open the panel. Keep the `models` folder next to it. The portable Windows x64 build runs without a Python or Rust installation. A terminal window may briefly appear when launching from Explorer.
 
-![Windows dictation panel with Dot mode, Record, Language and Pause controls](assets/windows-panel.png)
+![Windows panel with hover help, dictation controls and Transcribe file](assets/windows-panel.png)
+
+Hover over a **?** beside Dot mode, Language or Pause for an explanation. The controls themselves also show tips.
 
 1. Select the default microphone in **Sound settings** and allow microphone access for desktop apps.
 2. Choose **Language** and **Pause** from the dropdowns before recording.
@@ -35,6 +37,14 @@ Double-click `DeskDict.exe` to open the panel. Keep the `models` folder next to 
 | Copy | Copies the full transcript. Use it if automatic insertion stops or an editor rejects input. |
 
 DeskDict checks the foreground window and focused control before sending each phrase as Unicode input. If the destination differs or sending fails, automatic insertion stops for that session. Some editors share a single native control across fields and elevated apps can reject input. If Windows reports no microphone, select a default input in **Sound settings** and press **Record** again.
+
+### Save an audio recording as text
+
+1. Choose **Auto**, **English** or **فارسی** under **Language**. **Pause** applies only to microphone dictation.
+2. Click **Transcribe file…** and select one recording. The panel shows how much audio has been processed. Use **Cancel** to stop.
+3. When **Save transcript** opens, choose where to save the UTF-8 `.txt` file. For example, `meeting.wav` suggests `meeting.txt`. Windows asks before replacing an existing file. If you dismiss the save dialog, **Copy** still holds the transcript.
+
+File transcription does not type into the active window. The picker offers WAV, MP3, M4A, AAC, FLAC and WMA. Playback codecs available through Windows Media Foundation determine which recordings can be decoded. If there is no speech, no file is written.
 
 ### Upgrading from the three-EXE build
 
@@ -59,16 +69,19 @@ From the portable Windows folder in PowerShell, run
 ```powershell
 .\DeskDict.exe --cli --lang en
 .\DeskDict.exe --cli --lang fa --wav speech.wav
+.\DeskDict.exe --cli --file "meeting.wav" --output "meeting.txt"
 .\DeskDict.exe --help
 ```
 
 On Linux use `./dictate --lang en` or `./dictate --lang fa --wav speech.wav`.
 
-Without `--wav`, speak after the prompt and press Enter to finish. Results are printed to standard output. WAV input must be mono, 16 kHz, signed 16-bit PCM. The CLI accepts English or Persian and defaults to English. The installed Linux command is `deskdict-cli`.
+Without an input file, speak after the prompt and press Enter to finish. Microphone and `--wav` modes default to English and accept `--lang en` or `--lang fa`. The `--wav` option requires mono, 16 kHz, signed 16-bit PCM. The installed Linux command is `deskdict-cli`.
+
+On Windows, `--file` reads one recording through the same decoder as the panel and defaults to `--lang auto`. All Windows CLI modes print to standard output unless you supply `--output` with a new `.txt` path. The CLI refuses to overwrite an existing file.
 
 ## Architecture
 
-Windows uses a native Win32 dialog and an event-driven Rust message loop. While recording, WinMM captures mono 16 kHz PCM in 100 ms blocks. A worker feeds them directly to TinyASR. If processing falls about a minute behind, capture stops and reports an error. Models are released after recognition. The CLI uses full-context decoding and buffers the recording in memory.
+Windows uses a native Win32 dialog and an event-driven Rust message loop. While recording, WinMM captures mono 16 kHz PCM in 100 ms blocks. A worker feeds them directly to TinyASR. If processing falls about a minute behind, capture stops and reports an error. Models are released after recognition. The file picker and `--file` stream decoded audio into TinyASR in blocks. The CLI microphone and `--wav` modes buffer the recording for full-context decoding.
 
 Linux uses Python, GTK/AT-SPI through PyGObject and `pw-record`. Its frontend passes recorded audio to a separate Rust `deskdict-engine` process. Both platforms read `models/en-fa.tzf` and `models/silero_vad.onnx` relative to the executable and configure up to four TinyASR threads.
 

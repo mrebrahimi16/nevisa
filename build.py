@@ -12,7 +12,7 @@ out.mkdir(parents=True, exist_ok=True)
 binary = "DeskDict" if windows else "deskdict-engine"
 command = ["cargo", "build", "--release", "--locked", "--offline", "--bin", binary]
 if windows:
-    command.extend(["--features", "windows-app"])
+    command.extend(["--features", "windows-app", "--config", 'profile.release.strip="symbols"'])
 subprocess.run(command, cwd=root, check=True)
 filename = binary + (".exe" if windows else "")
 shutil.copy2(root / "target" / "release" / filename, out / filename)

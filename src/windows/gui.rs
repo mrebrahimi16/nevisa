@@ -3,7 +3,7 @@ use crate::{
     live::{LANGUAGES, Live, PAUSES, UPDATE, Update},
     win::*,
 };
-use std::{process::ExitCode, sync::atomic::Ordering};
+use std::{path::PathBuf, process::ExitCode, sync::atomic::Ordering};
 
 const COMMAND: u32 = 0x8001;
 const HOTKEY: u32 = 0x0312;
@@ -22,6 +22,7 @@ const PAUSE: i32 = 104;
 const SOUND: i32 = 105;
 const COPY: i32 = 106;
 const STATUS: i32 = 108;
+const FILE: i32 = 109;
 const CB_ADDSTRING: u32 = 0x0143;
 const CB_GETCURSEL: u32 = 0x0147;
 const CB_SETCURSEL: u32 = 0x014e;
@@ -115,7 +116,8 @@ struct App {
     dot: isize,
     mini: bool,
     drag: Option<Drag>,
-    mic: Option<Live>,
+    task: Option<Live>,
+    file: Option<PathBuf>,
     finishing: bool,
     transcript: Transcript,
 }
@@ -130,9 +132,13 @@ impl App {
     }
 
     fn refresh(&mut self) {
-        let active = self.mic.is_some();
-        self.label(RECORD, if active { "&Stop" } else { "&Record" });
-        self.enable(RECORD, !self.finishing);
+        let active = self.task.is_some();
+        let file = self.file.is_some();
+        self.label(RECORD, if active && !file { "&Stop" } else { "&Record" });
+        self.label(FILE, if file { "Cancel" } else { "Transcribe &file..." });
+        self.enable(FILE, (!active || file) && !self.finishing);
+        self.enable(DOT, !file);
+        self.enable(RECORD, !file && !self.finishing);
         self.enable(PAUSE, !active);
         self.enable(LANGUAGE, !active);
         if self.mini {
@@ -149,35 +155,76 @@ impl App {
         }
     }
 
-    fn toggle(&mut self) {
-        if self.finishing { return; }
-        if let Some(mic) = &self.mic {
-            self.finishing = true;
-            mic.stop.store(true, Ordering::Release);
-            self.label(STATUS, "Finishing…");
+    fn start(&mut self, file: Option<PathBuf>) {
+        let selected = |id| unsafe {
+            SendMessageW(GetDlgItem(self.panel, id), CB_GETCURSEL, 0, 0) as usize
+        };
+        let language = selected(LANGUAGE);
+        let (Some(name), Some(&pause)) = (LANGUAGES.get(language), PAUSES.get(selected(PAUSE))) else {
+            self.label(STATUS, "Choose a language and a pause.");
+            return;
+        };
+        let destination = if file.is_none() { target() } else { None };
+        match Live::start(self.panel, language, pause, file.clone()) {
+            Err(e) => { self.label(STATUS, &e.to_string()); return; }
+            Ok(task) => self.task = Some(task),
+        }
+        self.file = file;
+        if self.file.is_some() {
+            self.label(STATUS, "Transcribing file...");
         } else {
-            let selected = |id| unsafe {
-                SendMessageW(GetDlgItem(self.panel, id), CB_GETCURSEL, 0, 0) as usize
-            };
-            let language = selected(LANGUAGE);
-            let (Some(name), Some(&pause)) = (LANGUAGES.get(language), PAUSES.get(selected(PAUSE))) else {
-                self.label(STATUS, "Choose a language and a pause.");
-                return;
-            };
-            let destination = target();
-            match Live::start(self.panel, language, pause) {
-                Err(e) => { self.label(STATUS, &e.to_string()); return; }
-                Ok(mic) => self.mic = Some(mic),
-            }
             self.transcript.begin(destination);
             self.label(STATUS, &format!("Listening: {name}"));
         }
         self.refresh();
     }
 
+    fn toggle(&mut self) {
+        if self.finishing || self.file.is_some() { return; }
+        if let Some(task) = &self.task {
+            self.finishing = true;
+            task.stop.store(true, Ordering::Release);
+            self.label(STATUS, "Finishing…");
+            self.refresh();
+        } else {
+            self.start(None);
+        }
+    }
+
+    fn file_command(&mut self) {
+        if self.finishing { return; }
+        if let Some(task) = &self.task {
+            if self.file.is_none() { return; }
+            self.finishing = true;
+            task.stop.store(true, Ordering::Release);
+            self.label(STATUS, "Cancelling...");
+            self.refresh();
+        } else {
+            match crate::files::choose(self.panel, None) {
+                Ok(Some(path)) => self.start(Some(path)),
+                Ok(None) => (),
+                Err(e) => self.label(STATUS, &e),
+            }
+        }
+    }
+
+    fn save_transcript(&self, input: &std::path::Path) -> Result<(), String> {
+        let Some(path) = crate::files::choose(self.panel, Some(input))? else {
+            return Err("Not saved. Use Copy for the transcript.".into());
+        };
+        // The native dialog prompts before overwriting an existing file.
+        crate::files::save(&path, &self.transcript.last, true)
+    }
+
     fn update(&mut self) {
-        while let Some(event) = self.mic.as_ref().and_then(|m| m.updates.try_recv().ok()) {
+        while let Some(event) = self.task.as_ref().and_then(|m| m.updates.try_recv().ok()) {
             match event {
+                Update::FileProgress(s) if !self.finishing =>
+                    self.label(STATUS, &format!("Transcribed {}:{:02} of audio", s / 60, s % 60)),
+                Update::FileText(text) if !self.finishing => {
+                    self.transcript.last = text;
+                    self.enable(COPY, true);
+                }
                 Update::Text(text) => {
                     self.transcript.append(&text, target(), insert);
                     self.enable(COPY, true);
@@ -188,11 +235,24 @@ impl App {
                 Update::Remaining(seconds) if seconds > 0. =>
                     self.label(STATUS, &format!("Finishing: {seconds:.1}s audio left")),
                 Update::Done(result) => {
-                    self.mic = None;
+                    self.task = None;
+                    let file = self.file.take();
+                    let cancelled = file.is_some() && self.finishing;
                     self.finishing = false;
                     if result.is_err() { self.mini = false; }
-                    self.label(STATUS, result.as_ref().err().map(String::as_str)
-                        .unwrap_or_else(|| self.transcript.status()));
+                    if cancelled {
+                        self.label(STATUS, "Cancelled");
+                    } else if let Err(e) = result {
+                        self.label(STATUS, &e);
+                    } else if let Some(input) = file {
+                        self.label(STATUS, "Choose where to save the transcript");
+                        match self.save_transcript(&input) {
+                            Ok(()) => self.label(STATUS, "Transcript saved"),
+                            Err(e) => self.label(STATUS, &e),
+                        }
+                    } else {
+                        self.label(STATUS, self.transcript.status());
+                    }
                     self.refresh();
                 }
                 _ => (),
@@ -202,11 +262,12 @@ impl App {
 
     fn command(&mut self, id: i32) {
         match id {
-            DOT => {
+            DOT if self.file.is_none() => {
                 self.mini = !self.mini;
                 self.refresh();
             }
             RECORD => self.toggle(),
+            FILE => self.file_command(),
             SOUND => unsafe {
                 if ShellExecuteW(self.panel, 0, wide("ms-settings:sound").as_ptr(), 0, 0, 1) <= 32 {
                     self.label(STATUS, "Cannot open Windows sound settings");
@@ -273,6 +334,10 @@ pub fn run() -> ExitCode {
             return ExitCode::FAILURE;
         }
         let mut app = App { panel, dot, ..Default::default() };
+        if !add_hints(panel, module, &[(DOT, DOT), (111, DOT), (LANGUAGE, LANGUAGE),
+                (113, LANGUAGE), (PAUSE, PAUSE), (114, PAUSE), (FILE, FILE)]) {
+            app.label(STATUS, "Hover help unavailable");
+        }
         let icon = LoadIconW(module, 1);
         SendMessageW(panel, 0x80, 1, icon);
         SendMessageW(panel, 0x80, 0, icon);
@@ -301,8 +366,8 @@ pub fn run() -> ExitCode {
                 }
             }
         }
-        if let Some(mic) = app.mic {
-            mic.stop.store(true, Ordering::Release);
+        if let Some(task) = app.task {
+            task.stop.store(true, Ordering::Release);
         }
     }
     ExitCode::SUCCESS

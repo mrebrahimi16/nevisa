@@ -3,6 +3,8 @@ mod gui;
 mod live;
 mod dot;
 mod win;
+mod media;
+mod files;
 
 use audio::{Recording, pcm};
 use std::{
@@ -64,28 +66,48 @@ fn microphone() -> Result<Vec<f32>, String> {
 
 fn cli() -> Result<(), String> {
     let mut args = env::args_os().skip(1);
-    let mut language = "en";
+    let mut language = None;
     let mut file = None;
+    let mut output = None;
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--cli") => (),
             Some("--help" | "-h") => {
                 println!("DeskDict.exe                     Open the Windows panel\n\
-                          DeskDict.exe --cli [--lang en|fa] [--wav FILE]\n\
+                          DeskDict.exe --cli [--lang en|fa] [--wav FILE] [--output FILE.txt]\n\
+                          DeskDict.exe --cli --file AUDIO [--lang auto|en|fa] [--output FILE.txt]\n\
+                          --file uses Windows audio codecs and defaults to automatic language.\n\
+                          --output creates a new UTF-8 text file without overwriting.\n\
                           Without a WAV, record the default microphone until Enter.\n\
                           WAV format: mono, 16000 Hz, 16-bit PCM.");
                 return Ok(());
             }
-            Some("--lang") => language = match args.next().as_deref().and_then(|v| v.to_str()) {
+            Some("--lang") => language = Some(match args.next().as_deref().and_then(|v| v.to_str()) {
                 Some("en") => "en",
                 Some("fa") => "fa",
-                _ => return Err("Expected --lang en or --lang fa".into()),
-            },
-            Some("--wav") => file = Some(args.next().ok_or("Missing WAV path")?),
+                Some("auto") => "auto",
+                _ => return Err("Expected --lang auto, en or fa".into()),
+            }),
+            Some("--wav" | "--file") => {
+                if file.is_some() { return Err("Select one input file at a time.".into()); }
+                file = Some((arg == "--file", args.next().ok_or("Missing audio path")?));
+            }
+            Some("--output") => output = Some(args.next().ok_or("Missing output path")?),
             _ => return Err(format!("Unknown option {}. See --help.", arg.to_string_lossy())),
         }
     }
-    let audio = if let Some(path) = file {
+    let print = |text: &str| match &output {
+        Some(path) => files::save(std::path::Path::new(path), text, false),
+        None => writeln!(io::stdout().lock(), "{text}").map_err(|e| e.to_string()),
+    };
+    if let Some((true, path)) = &file {
+        let lang = match language { Some("en") => 1, Some("fa") => 2, _ => 0 };
+        let text = files::transcribe(std::path::Path::new(path), lang, |_| Ok(()))?;
+        return print(&text);
+    }
+    let language = language.unwrap_or("en");
+    if language == "auto" { return Err("Use --file for automatic language detection.".into()); }
+    let audio = if let Some((_, path)) = file {
         let bytes = fs::read(path).map_err(|e| e.to_string())?;
         wav(&bytes)?.chunks_exact(2)
             .map(|pair| pcm(i16::from_le_bytes([pair[0], pair[1]]))).collect()
@@ -98,7 +120,7 @@ fn cli() -> Result<(), String> {
         if !text.is_empty() && !word.join { text.push(' '); }
         text.push_str(&word.text);
     }
-    writeln!(io::stdout().lock(), "{text}").map_err(|e| e.to_string())
+    print(&text)
 }
 
 fn main() -> ExitCode {

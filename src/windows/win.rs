@@ -22,8 +22,18 @@ struct Input {
 
 pub type DialogProc = unsafe extern "system" fn(isize, u32, usize, isize) -> isize;
 
+#[repr(C)]
+#[derive(Default)]
+struct ToolInfo {
+    size: u32, flags: u32, parent: isize, child: isize, rect: [i32; 4],
+    instance: isize, resource: usize, data: isize, reserved: usize,
+}
+
 #[link(name = "user32")]
 unsafe extern "system" {
+    fn CreateWindowExW(ex: u32, class: *const u16, title: usize, style: u32,
+        x: i32, y: i32, width: i32, height: i32, parent: isize, menu: isize,
+        module: isize, param: usize) -> isize;
     pub fn CreateDialogParamW(module: isize, id: usize, owner: isize, proc: DialogProc, data: isize) -> isize;
     pub fn GetMessageW(msg: *mut Message, hwnd: isize, lo: u32, hi: u32) -> i32;
     pub fn TranslateMessage(msg: *const Message) -> i32;
@@ -70,6 +80,29 @@ unsafe extern "system" {
 
 pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
+}
+
+pub fn add_hints(panel: isize, module: isize, tools: &[(i32, i32)]) -> bool {
+    unsafe {
+        // TTS_ALWAYSTIP also works while a text editor has focus.
+        let tips = CreateWindowExW(8, wide("tooltips_class32").as_ptr(), 0, 0x80000003,
+                                    0, 0, 0, 0, panel, 0, module, 0);
+        if tips == 0 { return false; }
+        SendMessageW(tips, 0x418, 0, 300); // TTM_SETMAXTIPWIDTH
+        for &(id, resource) in tools {
+            let tool = ToolInfo {
+                size: size_of::<ToolInfo>() as u32,
+                flags: 0x11, // TTF_IDISHWND | TTF_SUBCLASS
+                parent: panel, child: GetDlgItem(panel, id),
+                instance: module, resource: resource as usize,
+                ..Default::default()
+            };
+            if SendMessageW(tips, 0x432, 0, &tool as *const _ as isize) == 0 {
+                return false;
+            }
+        }
+        true
+    }
 }
 
 pub type Target = (isize, isize);

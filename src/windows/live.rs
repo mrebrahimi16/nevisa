@@ -10,9 +10,19 @@ pub const PAUSES: [u32; 6] = [200, 300, 500, 1000, 2000, 3000];
 
 pub enum Update {
     Text(String),
+    FileProgress(usize),
+    FileText(String),
     Language(&'static str),
     Remaining(f32),
     Done(Result<(), String>),
+}
+
+pub fn languages(lang: usize) -> &'static [&'static str] {
+    match lang {
+        1 => &["en"],
+        2 => &["fa"],
+        _ => &["en", "fa"],
+    }
 }
 
 pub struct Live {
@@ -42,12 +52,7 @@ impl Worker {
 
     fn decode(&self, models: &tinyasr::Models, lang: usize, pause: u32,
               blocks: impl Iterator<Item = Box<[i16]>>, captured: &AtomicUsize) {
-        let codes: &[&str] = match lang {
-            1 => &["en"],
-            2 => &["fa"],
-            _ => &["en", "fa"],
-        };
-        let mut session = Session::new(models, codes, Default::default());
+        let mut session = Session::new(models, languages(lang), Default::default());
         session.set_silence_frames(pause.div_ceil(40));
         let mut first = true;
         let mut publish = |events: Vec<Event>| {
@@ -88,12 +93,28 @@ impl Worker {
 }
 
 impl Live {
-    pub fn start(window: isize, lang: usize, pause: u32) -> std::io::Result<Self> {
+    pub fn start(window: isize, lang: usize, pause: u32,
+                 file: Option<std::path::PathBuf>) -> std::io::Result<Self> {
         let (tx, updates) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         let worker = Worker { window, tx, stop: stop.clone() };
         std::thread::Builder::new().stack_size(8 * 1024 * 1024).spawn(move || {
-            let result = std::panic::catch_unwind(|| worker.listen(lang, pause))
+            let result = std::panic::catch_unwind(|| match file {
+                None => worker.listen(lang, pause),
+                Some(path) => {
+                    let mut last = 0;
+                    let text = crate::files::transcribe(&path, lang, |seconds| {
+                        if worker.stop.load(Ordering::Acquire) { return Err("Cancelled".into()); }
+                        if seconds > last {
+                            worker.send(Update::FileProgress(seconds));
+                            last = seconds;
+                        }
+                        Ok(())
+                    })?;
+                    worker.send(Update::FileText(text));
+                    Ok(())
+                }
+            })
                 .unwrap_or_else(|_| Err("Recognition failed".into()));
             worker.stop.store(true, Ordering::Release);
             worker.send(Update::Done(result));
