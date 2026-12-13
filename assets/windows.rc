@@ -2,24 +2,27 @@
 1 ICON "assets/deskdict.ico"
 1 24 "assets/windows.manifest"
 
-100 DIALOGEX 0, 0, 182, 191
+100 DIALOGEX 0, 0, 202, 259
 STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT
 EXSTYLE WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_APPWINDOW
 CAPTION "DeskDict"
 FONT 10, "Segoe UI"
 BEGIN
     ICON 1, -1, 10, 9, 20, 20
-    LTEXT "Offline dictation", -1, 36, 14, 88, 14
-    PUSHBUTTON "&Dot", 101, 128, 9, 44, 21
-    PUSHBUTTON "&Record", 102, 10, 38, 162, 25
-    LTEXT "Language", -1, 11, 76, 63, 13
-    PUSHBUTTON "Auto", 103, 78, 71, 94, 21
-    LTEXT "Pause", -1, 11, 103, 63, 13
-    PUSHBUTTON "1 s", 104, 78, 98, 94, 21
-    PUSHBUTTON "Sound settings", 105, 10, 126, 96, 20
-    PUSHBUTTON "&Copy", 106, 112, 126, 60, 20, WS_DISABLED
-    LTEXT "Ctrl+Alt+D    Start / Stop", 107, 11, 154, 160, 12
-    LTEXT "Ready", 108, 11, 168, 160, 22, SS_NOPREFIX
+    LTEXT "Offline dictation", -1, 36, 14, 85, 14
+    PUSHBUTTON "&Dot mode", 101, 123, 9, 69, 21
+    LTEXT "Dot mode shrinks this panel to a movable dot. Click the dot to start or stop. Drag to move it. Right-click to return.", -1, 11, 35, 181, 36
+    PUSHBUTTON "&Record", 102, 10, 73, 182, 24
+    CTEXT "Ctrl+Alt+D    Start / Stop", 107, 10, 101, 182, 12
+    LTEXT "&Language", -1, 11, 123, 62, 13
+    COMBOBOX 103, 76, 119, 116, 72, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "Auto detects English or Persian by voice.", -1, 11, 141, 181, 14
+    LTEXT "&Pause", -1, 11, 164, 62, 13
+    COMBOBOX 104, 76, 160, 116, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "Silence that marks the end of a phrase. Short pauses can split sentences.", -1, 11, 182, 181, 25
+    PUSHBUTTON "Sound settings", 105, 10, 209, 101, 20
+    PUSHBUTTON "&Copy", 106, 117, 209, 75, 20, WS_DISABLED
+    LTEXT "Ready", 108, 11, 235, 180, 22, SS_NOPREFIX
 END
 
 110 DIALOGEX 0, 0, 30, 30

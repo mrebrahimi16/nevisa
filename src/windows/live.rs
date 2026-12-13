@@ -117,12 +117,13 @@ mod tests {
         let (tx, updates) = mpsc::channel();
         let worker = Worker { window: 0, tx, stop: Arc::new(AtomicBool::new(false)) };
         let mut text = String::new();
-        let mut english = false;
+        // TinyASR emits Language only on a switch, not when English stays selected.
+        let mut english = Session::new(&models, &["en", "fa"], Default::default()).lang() == "en";
         let mut drain = || {
             for event in updates.try_iter() {
                 match event {
                     Update::Text(words) => text.push_str(&words),
-                    Update::Language("English") => english = true,
+                    Update::Language(name) => english = name == LANGUAGES[1],
                     _ => (),
                 }
             }
@@ -134,7 +135,8 @@ mod tests {
             .inspect(|_| committed |= drain());
         worker.decode(&models, 0, 200, blocks, &AtomicUsize::new(samples.len()));
         assert!(committed, "no text delivered during recording");
-        assert!(drain() && english, "expected English detection and text");
+        assert!(drain() && english && text.chars().any(|c| c.is_ascii_alphabetic()),
+                "expected English output, got {text:?}");
         println!("{text}");
     }
 }

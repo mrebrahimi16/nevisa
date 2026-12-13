@@ -20,6 +20,7 @@ Source: "..\dist\DeskDict-Rust\models\silero_vad.onnx"; DestDir: "{app}\models";
 Source: "..\dist\DeskDict-Rust\LICENSE"; DestDir: "{app}"
 Source: "..\dist\DeskDict-Rust\README.md"; DestDir: "{app}"
 Source: "..\dist\DeskDict-Rust\README.fa.md"; DestDir: "{app}"
+Source: "..\dist\DeskDict-Rust\assets\windows-panel.png"; DestDir: "{app}\assets"
 
 [Icons]
 Name: "{userprograms}\DeskDict\DeskDict"; Filename: "{app}\DeskDict.exe"

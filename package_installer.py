@@ -36,6 +36,8 @@ def build_deb():
         write(docs / "copyright", (ROOT / "LICENSE").read_text())
         for name in ("README.md", "README.fa.md"):
             write(docs / name, (ROOT / name).read_text(encoding="utf-8"))
+        (docs / "assets").mkdir()
+        shutil.copyfile(ROOT / "assets/windows-panel.png", docs / "assets/windows-panel.png")
         write(root / "DEBIAN/control", f"""Package: deskdict
 Version: 0.1.0
 Architecture: {arch}

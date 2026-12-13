@@ -22,6 +22,8 @@ for name in ("en-fa.tzf", "silero_vad.onnx"):
         shutil.copyfileobj(src, dst)
 for name in ("README.md", "README.fa.md", "LICENSE"):
     shutil.copy2(root / name, out / name)
+(out / "assets").mkdir(exist_ok=True)
+shutil.copy2(root / "assets/windows-panel.png", out / "assets")
 if not windows:
     for name in ("core.py", "linux_widget.py", "DeskDict", "dictate"):
         shutil.copy2(root / name, out / name)

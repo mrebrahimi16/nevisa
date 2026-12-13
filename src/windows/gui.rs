@@ -22,6 +22,22 @@ const PAUSE: i32 = 104;
 const SOUND: i32 = 105;
 const COPY: i32 = 106;
 const STATUS: i32 = 108;
+const CB_ADDSTRING: u32 = 0x0143;
+const CB_GETCURSEL: u32 = 0x0147;
+const CB_SETCURSEL: u32 = 0x014e;
+
+fn fill_choices(panel: isize, id: i32, choices: &[impl AsRef<str>], default: usize) -> bool {
+    unsafe {
+        let control = GetDlgItem(panel, id);
+        if control == 0 { return false; }
+        for (index, label) in choices.iter().enumerate() {
+            if SendMessageW(control, CB_ADDSTRING, 0, wide(label.as_ref()).as_ptr() as isize) != index as isize {
+                return false;
+            }
+        }
+        SendMessageW(control, CB_SETCURSEL, default, 0) == default as isize
+    }
+}
 
 // Keep state in the message loop so synchronous Win32 callbacks cannot borrow it twice.
 unsafe extern "system" fn dialog(hwnd: isize, msg: u32, w: usize, _: isize) -> isize {
@@ -99,8 +115,6 @@ struct App {
     dot: isize,
     mini: bool,
     drag: Option<Drag>,
-    language: usize,
-    pause: usize,
     mic: Option<Live>,
     finishing: bool,
     transcript: Transcript,
@@ -142,13 +156,21 @@ impl App {
             mic.stop.store(true, Ordering::Release);
             self.label(STATUS, "Finishing…");
         } else {
+            let selected = |id| unsafe {
+                SendMessageW(GetDlgItem(self.panel, id), CB_GETCURSEL, 0, 0) as usize
+            };
+            let language = selected(LANGUAGE);
+            let (Some(name), Some(&pause)) = (LANGUAGES.get(language), PAUSES.get(selected(PAUSE))) else {
+                self.label(STATUS, "Choose a language and a pause.");
+                return;
+            };
             let destination = target();
-            match Live::start(self.panel, self.language, PAUSES[self.pause]) {
+            match Live::start(self.panel, language, pause) {
                 Err(e) => { self.label(STATUS, &e.to_string()); return; }
                 Ok(mic) => self.mic = Some(mic),
             }
             self.transcript.begin(destination);
-            self.label(STATUS, &format!("Listening: {}", LANGUAGES[self.language]));
+            self.label(STATUS, &format!("Listening: {name}"));
         }
         self.refresh();
     }
@@ -185,14 +207,6 @@ impl App {
                 self.refresh();
             }
             RECORD => self.toggle(),
-            LANGUAGE if self.mic.is_none() => {
-                self.language = (self.language + 1) % LANGUAGES.len();
-                self.label(LANGUAGE, LANGUAGES[self.language]);
-            }
-            PAUSE if self.mic.is_none() => {
-                self.pause = (self.pause + 1) % PAUSES.len();
-                self.label(PAUSE, &format!("{} s", PAUSES[self.pause] as f32 / 1000.));
-            }
             SOUND => unsafe {
                 if ShellExecuteW(self.panel, 0, wide("ms-settings:sound").as_ptr(), 0, 0, 1) <= 32 {
                     self.label(STATUS, "Cannot open Windows sound settings");
@@ -252,7 +266,13 @@ pub fn run() -> ExitCode {
                         wide("DeskDict").as_ptr(), 16);
             return ExitCode::FAILURE;
         }
-        let mut app = App { panel, dot, pause: 3, ..Default::default() };
+        let pauses = PAUSES.map(|ms| format!("{} s", ms as f32 / 1000.));
+        if !fill_choices(panel, LANGUAGE, &LANGUAGES, 0)
+            || !fill_choices(panel, PAUSE, &pauses, 3) {
+            MessageBoxW(0, wide("Cannot load dictation settings.").as_ptr(), wide("DeskDict").as_ptr(), 16);
+            return ExitCode::FAILURE;
+        }
+        let mut app = App { panel, dot, ..Default::default() };
         let icon = LoadIconW(module, 1);
         SendMessageW(panel, 0x80, 1, icon);
         SendMessageW(panel, 0x80, 0, icon);

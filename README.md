@@ -2,7 +2,9 @@
 
 [فارسی](README.fa.md)
 
-DeskDict is an offline English and Persian dictation application for Windows and Ubuntu GNOME. It uses [TinyASR](https://github.com/dkaraush/tinyasr) for recognition and Silero VAD for voice activity detection. Audio and recognition stay on the device.
+**Dictate in English or Persian without an internet connection.** DeskDict types into the focused text field on Windows and Ubuntu GNOME. [TinyASR](https://github.com/dkaraush/tinyasr) recognizes speech and Silero VAD detects when you speak. Audio stays on your computer.
+
+The repository includes the Rust recognition library and both compressed models. If you have the source code, follow [Build from source](#build-from-source). If you already have the portable folder, follow the instructions for your platform.
 
 ## Platform support
 
@@ -14,17 +16,33 @@ DeskDict is an offline English and Persian dictation application for Windows and
 | Shortcut | Ctrl+Alt+D | Configure a custom shortcut |
 | Microphone | Default Windows input | Default PipeWire input |
 
-Windows automatic detection chooses English or Persian from speech and can change during a recording. Short or ambiguous speech can be misidentified. The Windows pause setting ranges from 0.2 to 3 seconds: shorter pauses can split sentences, and processing adds delay. Processing progress is shown when audio remains after Stop.
-
 ## Windows
 
-Double-click `DeskDict.exe` to open the panel. Keep its adjacent `models` folder when moving the portable build. The same x64 executable provides the GUI, CLI and recognizer. Users need neither Python nor Rust. A console window may briefly appear on launch because the executable supports standard terminal input and output.
+Double-click `DeskDict.exe` to open the panel. Keep the `models` folder next to it. The portable Windows x64 build runs without a Python or Rust installation. A terminal window may briefly appear when launching from Explorer.
 
-Choose the default microphone in Sound settings and allow microphone access for desktop apps. Click the language button to cycle through Auto, English and فارسی. Click the pause value to cycle through 0.2, 0.3, 0.5, 1, 2 and 3 seconds. The default is 1 second.
+![Windows dictation panel with Dot mode, Record, Language and Pause controls](assets/windows-panel.png)
 
-Focus the destination field and press **Record** or **Ctrl+Alt+D**. Click **Dot** for a compact button. Drag to move it, left-click to start or stop recording, and right-click to reopen the panel. Teal means ready, red means recording and amber means finishing.
+1. Select the default microphone in **Sound settings** and allow microphone access for desktop apps.
+2. Choose **Language** and **Pause** from the dropdowns before recording.
+3. Click where you want the text to appear, then press **Ctrl+Alt+D** or click **Record**. Keep the same field focused while you speak.
+4. Press the shortcut again or click **Stop**. Wait for the last phrase to finish before closing the panel.
 
-DeskDict checks the foreground window and focused control before sending each phrase as Unicode input. If they differ from the original destination or sending fails, automatic insertion stops for that session. **Copy** retains the full transcript. Some editors share a single native control across fields and elevated apps can reject input. Stop flushes pending speech. Wait for the result before closing.
+| Control | What it does |
+| --- | --- |
+| Language | **Auto** detects English or Persian from speech and can switch during a recording. For short or ambiguous phrases, select **English** or **فارسی** directly. |
+| Pause | The amount of silence that ends a phrase. Choose 0.2, 0.3, 0.5, 1, 2 or 3 seconds. Start with **1 s**. Shorter pauses can split a sentence. Recognition adds processing time. |
+| Dot mode | Shrinks the panel to a floating dot. Click to start or stop, drag to move and right-click to restore the panel. Teal means ready, red means recording and amber means finishing. |
+| Copy | Copies the full transcript. Use it if automatic insertion stops or an editor rejects input. |
+
+DeskDict checks the foreground window and focused control before sending each phrase as Unicode input. If the destination differs or sending fails, automatic insertion stops for that session. Some editors share a single native control across fields and elevated apps can reject input. If Windows reports no microphone, select a default input in **Sound settings** and press **Record** again.
+
+### Upgrading from the three-EXE build
+
+| Previous executable | Current Windows build |
+| --- | --- |
+| `DeskDict.exe` | Opens the native Rust panel. |
+| `dictate.exe` | Run `DeskDict.exe --cli` with the same `--lang` and `--wav` options. |
+| `deskdict-engine.exe` | The panel and CLI call TinyASR directly in the same process. No separate engine file is required. |
 
 ## Ubuntu GNOME
 
@@ -56,12 +74,13 @@ Linux uses Python, GTK/AT-SPI through PyGObject and `pw-record`. Its frontend pa
 
 ## Build from source
 
-Rust must support edition 2024. The repository vendors TinyASR and includes compressed models. `build.py` runs Cargo with `--locked --offline`, so the toolchain and required Rust dependencies must already be present. The build expands the models into `dist/DeskDict/models`.
+Rust must support edition 2024. The repository vendors TinyASR and includes compressed models. `build.py` runs Cargo with `--locked --offline`, so the toolchain and required Rust dependencies must already be present. The build expands the models into the output folder’s `models` directory.
 
 **Linux:** Install Python 3, a Rust toolchain, a C linker and the runtime dependencies noted above. Run:
 
 ```sh
 python3 build.py
+chmod +x dist/DeskDict/DeskDict dist/DeskDict/dictate
 ./dist/DeskDict/DeskDict
 ```
 
@@ -76,6 +95,18 @@ cargo test --locked --offline --features windows-app
 ```
 
 The portable output is `dist/DeskDict-Rust`. For an optional installer use Inno Setup 6.3+ and `python package_installer.py`. The source repository includes instructions in `tools/README.md` for CPU and memory measurements against the earlier Python build.
+
+The portable folder contains the following runtime files, plus both guides, the panel screenshot and the license.
+
+```text
+DeskDict-Rust/
+├── DeskDict.exe
+└── models/
+    ├── en-fa.tzf
+    └── silero_vad.onnx
+```
+
+To share a Windows release, archive the complete output folder. The Git repository excludes `dist/`, so pushing source code alone does not publish binaries.
 
 ## Source and licenses
 
