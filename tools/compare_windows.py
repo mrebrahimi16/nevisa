@@ -37,7 +37,7 @@ def panel(pids):
         if pid.value in pids and user.IsWindowVisible(hwnd):
             title = c.create_unicode_buffer(256)
             user.GetWindowTextW(hwnd, title, len(title))
-            if title.value == "DeskDict":
+            if title.value in ("Nevisa", "DeskDict"):
                 result.append(hwnd)
         return True
     user.EnumWindows(visit, 0)

@@ -2,36 +2,36 @@
 1 ICON "assets/deskdict.ico"
 1 24 "assets/windows.manifest"
 
-100 DIALOGEX 0, 0, 202, 211
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT
+100 DIALOGEX 0, 0, 200, 220
+STYLE WS_POPUP | WS_SYSMENU | DS_SETFONT | WS_CLIPCHILDREN
 EXSTYLE WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_APPWINDOW
-CAPTION "DeskDict"
 FONT 10, "Segoe UI"
 BEGIN
-    ICON 1, -1, 10, 9, 20, 20
-    LTEXT "Offline dictation", -1, 36, 14, 85, 14
-    PUSHBUTTON "&Dot mode", 101, 110, 9, 61, 21
-    CTEXT "?", 111, 174, 9, 18, 21, SS_NOTIFY | SS_CENTERIMAGE
-    PUSHBUTTON "&Record", 102, 10, 38, 182, 24
-    CTEXT "Ctrl+Alt+D    Start / Stop", 107, 10, 66, 182, 12
-    LTEXT "&Language", -1, 11, 88, 59, 13
-    COMBOBOX 103, 72, 84, 99, 72, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    CTEXT "?", 113, 174, 83, 18, 19, SS_NOTIFY | SS_CENTERIMAGE
-    LTEXT "&Pause", -1, 11, 112, 59, 13
-    COMBOBOX 104, 72, 108, 99, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    CTEXT "?", 114, 174, 107, 18, 19, SS_NOTIFY | SS_CENTERIMAGE
-    PUSHBUTTON "Transcribe &file...", 109, 10, 132, 101, 20
-    PUSHBUTTON "&Copy", 106, 117, 132, 75, 20, WS_DISABLED
-    PUSHBUTTON "Sound settings", 105, 10, 157, 182, 20
-    LTEXT "Ready", 108, 11, 183, 180, 25, SS_NOPREFIX
+    LTEXT "Nevisa", 120, 0, 0, 90, 28, SS_NOTIFY
+    PUSHBUTTON "Dot mode", 101, 115, 6, 60, 16
+    PUSHBUTTON "Close", 121, 177, 6, 16, 16
+    PUSHBUTTON "Start recording", 102, 10, 36, 180, 28
+    CTEXT "Ctrl Alt D", 107, 10, 65, 180, 20
+    LTEXT "Language", 113, 12, 96, 50, 16, SS_NOTIFY
+    COMBOBOX 103, 70, 96, 110, 82, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT "Pause", 114, 12, 119, 50, 16, SS_NOTIFY
+    COMBOBOX 104, 70, 119, 110, 99, CBS_DROPDOWNLIST | WS_TABSTOP
+    PUSHBUTTON "Transcribe file", 109, 10, 148, 87, 19
+    PUSHBUTTON "Copy", 106, 103, 148, 87, 19, WS_DISABLED
+    PUSHBUTTON "Sound settings", 105, 10, 172, 180, 19
+    LTEXT "Ready", 108, 0, 196, 200, 24, SS_NOPREFIX | WS_CLIPSIBLINGS
+    CONTROL "Sound settings", 115, "Button", WS_CHILD | WS_TABSTOP | NOT WS_VISIBLE, 130, 199, 61, 17
 END
 
 STRINGTABLE
 BEGIN
-    101 "Shrink the panel to a dot. Click to start or stop, drag to move, and right-click to restore the panel."
-    103 "Auto detects English or Persian from speech. Choose one language for short phrases or a single-language file."
-    104 "Silence before a microphone phrase is finalized. Shorter pauses type sooner but can split sentences."
-    109 "Open one audio file and save its transcript as UTF-8 text. Uses the selected language."
+    101 "Shrinks the app into a small floating dot. Right-click the dot to bring this window back."
+    102 "Start or stop dictation. Text is typed into the app you were last using."
+    103 "Language you speak. Auto detects it per sentence. Pick a specific one if results get mixed up."
+    104 "How long you must stay silent before a sentence is finalized. Short: faster text but sentences may be cut. Long: fewer cuts, slower output."
+    105 "Pick your microphone and check the input level."
+    106 "Copy the last transcript to the clipboard."
+    109 "Convert an existing audio or video file to text."
 END
 
 110 DIALOGEX 0, 0, 30, 30

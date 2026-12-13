@@ -82,15 +82,17 @@ pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
-pub fn add_hints(panel: isize, module: isize, tools: &[(i32, i32)]) -> bool {
+pub fn add_hints(panel: isize, module: isize, tools: &[(i32, i32)]) -> isize {
     unsafe {
         // TTS_ALWAYSTIP also works while a text editor has focus.
         let tips = CreateWindowExW(8, wide("tooltips_class32").as_ptr(), 0, 0x80000003,
                                     0, 0, 0, 0, panel, 0, module, 0);
-        if tips == 0 { return false; }
-        SendMessageW(tips, 0x418, 0, 300); // TTM_SETMAXTIPWIDTH
+        if tips == 0 { return 0; }
+        SendMessageW(tips, 0x403, 3, 400);
+        SendMessageW(tips, 0x403, 1, 400);
+        SendMessageW(tips, 0x418, 0, 240); // TTM_SETMAXTIPWIDTH
         for &(id, resource) in tools {
-            let tool = ToolInfo {
+            let mut tool = ToolInfo {
                 size: size_of::<ToolInfo>() as u32,
                 flags: 0x11, // TTF_IDISHWND | TTF_SUBCLASS
                 parent: panel, child: GetDlgItem(panel, id),
@@ -98,10 +100,26 @@ pub fn add_hints(panel: isize, module: isize, tools: &[(i32, i32)]) -> bool {
                 ..Default::default()
             };
             if SendMessageW(tips, 0x432, 0, &tool as *const _ as isize) == 0 {
-                return false;
+                return 0;
             }
+            tool.flags = 0xa0; // TTF_TRACK | TTF_ABSOLUTE
+            tool.child = id as isize;
+            SendMessageW(tips, 0x432, 0, &tool as *const _ as isize);
         }
-        true
+        tips
+    }
+}
+
+pub fn focus_hint(tips:isize, panel:isize, child:isize, id:i32, show:bool) {
+    let info=ToolInfo { size:size_of::<ToolInfo>() as u32, parent:panel, child:id as isize, ..Default::default() };
+    unsafe {
+        if show {
+            let mut r=[0;4];
+            GetWindowRect(child,&mut r);
+            let pos=(r[0] & 65535) | ((r[3]+3)<<16);
+            SendMessageW(tips,0x412,0,pos as isize);
+        }
+        SendMessageW(tips,0x411,show as usize,&info as *const _ as isize);
     }
 }
 

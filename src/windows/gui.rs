@@ -1,3 +1,5 @@
+mod panel;
+use panel::State;
 use crate::{
     dot::{self, Point},
     live::{LANGUAGES, Live, PAUSES, UPDATE, Update},
@@ -131,20 +133,23 @@ impl App {
         unsafe { EnableWindow(GetDlgItem(self.panel, id), enable as i32); }
     }
 
+    fn status(&self, state:State, text:&str) {
+        panel::status(self.panel,state,text);
+    }
+
     fn refresh(&mut self) {
         let active = self.task.is_some();
         let file = self.file.is_some();
-        self.label(RECORD, if active && !file { "&Stop" } else { "&Record" });
-        self.label(FILE, if file { "Cancel" } else { "Transcribe &file..." });
+        let listening = panel::state()==State::Listening;
+        self.label(RECORD, if listening { "Stop recording" } else { "Start recording" });
+        self.label(FILE, if file { "Cancel" } else { "Transcribe file" });
         self.enable(FILE, (!active || file) && !self.finishing);
         self.enable(DOT, !file);
-        self.enable(RECORD, !file && !self.finishing);
+        self.enable(RECORD, !active || listening);
         self.enable(PAUSE, !active);
         self.enable(LANGUAGE, !active);
         if self.mini {
-            let color = if self.finishing { [200, 132, 43] }
-                else if active { [200, 79, 91] } else { [23, 126, 128] };
-            if let Err(e) = dot::paint(self.dot, color) {
+            if let Err(e) = dot::paint(self.dot, panel::state().color()) {
                 self.mini = false;
                 self.label(STATUS, &e.to_string());
             }
@@ -160,7 +165,7 @@ impl App {
             SendMessageW(GetDlgItem(self.panel, id), CB_GETCURSEL, 0, 0) as usize
         };
         let language = selected(LANGUAGE);
-        let (Some(name), Some(&pause)) = (LANGUAGES.get(language), PAUSES.get(selected(PAUSE))) else {
+        let (Some(_), Some(&pause)) = (LANGUAGES.get(language), PAUSES.get(selected(PAUSE))) else {
             self.label(STATUS, "Choose a language and a pause.");
             return;
         };
@@ -171,10 +176,10 @@ impl App {
         }
         self.file = file;
         if self.file.is_some() {
-            self.label(STATUS, "Transcribing file...");
+            self.status(State::Busy, "Transcribing file...");
         } else {
             self.transcript.begin(destination);
-            self.label(STATUS, &format!("Listening: {name}"));
+            self.status(State::Ready, "Opening microphone…");
         }
         self.refresh();
     }
@@ -184,7 +189,7 @@ impl App {
         if let Some(task) = &self.task {
             self.finishing = true;
             task.stop.store(true, Ordering::Release);
-            self.label(STATUS, "Finishing…");
+            self.status(State::Busy, "Transcribing your speech");
             self.refresh();
         } else {
             self.start(None);
@@ -219,6 +224,13 @@ impl App {
     fn update(&mut self) {
         while let Some(event) = self.task.as_ref().and_then(|m| m.updates.try_recv().ok()) {
             match event {
+                Update::Listening if !self.finishing => {
+                    self.status(State::Listening, "Listening. Speak now");
+                    self.refresh();
+                }
+                // Keep the status stable across language switches and progress events.
+                Update::Language(_language) => (),
+                Update::Remaining(_seconds) => (),
                 Update::FileProgress(s) if !self.finishing =>
                     self.label(STATUS, &format!("Transcribed {}:{:02} of audio", s / 60, s % 60)),
                 Update::FileText(text) if !self.finishing => {
@@ -228,22 +240,24 @@ impl App {
                 Update::Text(text) => {
                     self.transcript.append(&text, target(), insert);
                     self.enable(COPY, true);
-                    if !self.finishing { self.label(STATUS, self.transcript.status()); }
                 }
-                Update::Language(name) if !self.finishing && !self.transcript.failed =>
-                    self.label(STATUS, &format!("Detected: {name}")),
-                Update::Remaining(seconds) if seconds > 0. =>
-                    self.label(STATUS, &format!("Finishing: {seconds:.1}s audio left")),
                 Update::Done(result) => {
                     self.task = None;
                     let file = self.file.take();
                     let cancelled = file.is_some() && self.finishing;
+                    let opening = panel::state() == State::Ready && !self.finishing;
                     self.finishing = false;
-                    if result.is_err() { self.mini = false; }
+                    self.status(State::Ready, "Ready");
                     if cancelled {
                         self.label(STATUS, "Cancelled");
                     } else if let Err(e) = result {
-                        self.label(STATUS, &e);
+                        if file.is_none() && (opening || e.starts_with("Mic (") || e.starts_with("No microphone") ||
+                            e.starts_with("Check Windows sound") || e.starts_with("No samples")) {
+                            self.status(State::MicError, "No microphone found. Connect one and try again");
+                        } else {
+                            self.mini = false;
+                            self.label(STATUS, &e);
+                        }
                     } else if let Some(input) = file {
                         self.label(STATUS, "Choose where to save the transcript");
                         match self.save_transcript(&input) {
@@ -251,7 +265,11 @@ impl App {
                             Err(e) => self.label(STATUS, &e),
                         }
                     } else {
-                        self.label(STATUS, self.transcript.status());
+                        match self.transcript.status() {
+                            "No speech" => self.status(State::Quiet, "No speech heard. Check your microphone level"),
+                            "Use Copy" => self.label(STATUS,"Use Copy"),
+                            _ => (),
+                        }
                     }
                     self.refresh();
                 }
@@ -268,14 +286,20 @@ impl App {
             }
             RECORD => self.toggle(),
             FILE => self.file_command(),
-            SOUND => unsafe {
+            113 | 114 => unsafe {
+                let item=GetDlgItem(self.panel,if id==113 {LANGUAGE}else{PAUSE});
+                SendMessageW(item,0x14f,1,0);
+            },
+            SOUND | 115 => unsafe {
                 if ShellExecuteW(self.panel, 0, wide("ms-settings:sound").as_ptr(), 0, 0, 1) <= 32 {
                     self.label(STATUS, "Cannot open Windows sound settings");
                 }
             },
             COPY if !self.transcript.last.is_empty() => {
                 let copied = copy(self.panel, &self.transcript.last);
-                self.label(STATUS, if copied { "Copied" } else { "Clipboard busy. Try again." });
+                if self.task.is_none() && panel::state()==State::Ready {
+                    self.label(STATUS, if copied { "Copied" } else { "Clipboard busy. Try again." });
+                }
             }
             _ => (),
         }
@@ -323,21 +347,21 @@ pub fn run() -> ExitCode {
         let dot = CreateDialogParamW(module, 110, 0, dialog, 0);
         if panel == 0 || dot == 0 {
             let error = std::io::Error::last_os_error();
-            MessageBoxW(0, wide(&format!("Cannot open DeskDict. {error}")).as_ptr(),
-                        wide("DeskDict").as_ptr(), 16);
+            MessageBoxW(0, wide(&format!("Cannot open Nevisa. {error}")).as_ptr(),
+                        wide("Nevisa").as_ptr(), 16);
             return ExitCode::FAILURE;
         }
         let pauses = PAUSES.map(|ms| format!("{} s", ms as f32 / 1000.));
         if !fill_choices(panel, LANGUAGE, &LANGUAGES, 0)
-            || !fill_choices(panel, PAUSE, &pauses, 3) {
-            MessageBoxW(0, wide("Cannot load dictation settings.").as_ptr(), wide("DeskDict").as_ptr(), 16);
+            || !fill_choices(panel, PAUSE, &pauses, 1) {
+            MessageBoxW(0, wide("Cannot load dictation settings.").as_ptr(), wide("Nevisa").as_ptr(), 16);
             return ExitCode::FAILURE;
         }
         let mut app = App { panel, dot, ..Default::default() };
-        if !add_hints(panel, module, &[(DOT, DOT), (111, DOT), (LANGUAGE, LANGUAGE),
-                (113, LANGUAGE), (PAUSE, PAUSE), (114, PAUSE), (FILE, FILE)]) {
-            app.label(STATUS, "Hover help unavailable");
-        }
+        let tips=add_hints(panel,module,&[(DOT,DOT),(RECORD,RECORD),(LANGUAGE,LANGUAGE),
+            (113,LANGUAGE),(PAUSE,PAUSE),(114,PAUSE),(FILE,FILE),(COPY,COPY),(SOUND,SOUND),(115,SOUND)]);
+        panel::init(panel,tips);
+        panel::status(panel,State::Ready,"Ready");
         let icon = LoadIconW(module, 1);
         SendMessageW(panel, 0x80, 1, icon);
         SendMessageW(panel, 0x80, 0, icon);
@@ -355,12 +379,13 @@ pub fn run() -> ExitCode {
                 _ => (),
             }
             match msg.id {
-                COMMAND if msg.w == 2 => break,
+                COMMAND if matches!(msg.w,2|121) => break,
                 COMMAND => app.command(msg.w as i32),
                 HOTKEY => app.toggle(),
                 UPDATE => app.update(),
                 _ => {
                     if msg.window == dot { app.mouse(&msg); }
+                    if !app.mini && panel::IsDialogMessageW(panel,&mut msg)!=0 { continue; }
                     TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }

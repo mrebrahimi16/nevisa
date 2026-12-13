@@ -1,8 +1,8 @@
-# DeskDict
+# Nevisa
 
 [فارسی](README.fa.md)
 
-**Dictate in English or Persian without an internet connection.** DeskDict types into the focused text field on Windows and Ubuntu GNOME. [TinyASR](https://github.com/dkaraush/tinyasr) recognizes speech and Silero VAD detects when you speak. Audio stays on your computer.
+**Dictate in English or Persian without an internet connection.** Nevisa types into the focused text field on Windows and Ubuntu GNOME. [TinyASR](https://github.com/dkaraush/tinyasr) recognizes speech and Silero VAD detects when you speak. Audio stays on your computer.
 
 The repository includes the Rust recognition library and both compressed models. If you have the source code, follow [Build from source](#build-from-source). If you already have the portable folder, follow the instructions for your platform.
 
@@ -18,29 +18,29 @@ The repository includes the Rust recognition library and both compressed models.
 
 ## Windows
 
-Double-click `DeskDict.exe` to open the panel. Keep the `models` folder next to it. The portable Windows x64 build runs without a Python or Rust installation. A terminal window may briefly appear when launching from Explorer.
+Double-click `Nevisa.exe` (`DeskDict.exe` in source builds) to open the panel. Keep the `models` folder next to it. The portable Windows x64 build runs without a Python or Rust installation. A terminal window may briefly appear when launching from Explorer.
 
 ![Windows panel with hover help, dictation controls and Transcribe file](assets/windows-panel.png)
 
-Hover over a **?** beside Dot mode, Language or Pause for an explanation. The controls themselves also show tips.
+Hover over a control or focus it with the keyboard for help. Language and Pause also show help over their labels and **?** icons.
 
 1. Select the default microphone in **Sound settings** and allow microphone access for desktop apps.
 2. Choose **Language** and **Pause** from the dropdowns before recording.
-3. Click where you want the text to appear, then press **Ctrl+Alt+D** or click **Record**. Keep the same field focused while you speak.
-4. Press the shortcut again or click **Stop**. Wait for the last phrase to finish before closing the panel.
+3. Click where you want the text to appear, then press **Ctrl+Alt+D** or click **Start recording**. Keep the same field focused while you speak.
+4. Press the shortcut again or click **Stop recording**. Wait for the last phrase to finish before closing the panel.
 
 | Control | What it does |
 | --- | --- |
-| Language | **Auto** detects English or Persian from speech and can switch during a recording. For short or ambiguous phrases, select **English** or **فارسی** directly. |
-| Pause | The amount of silence that ends a phrase. Choose 0.2, 0.3, 0.5, 1, 2 or 3 seconds. Start with **1 s**. Shorter pauses can split a sentence. Recognition adds processing time. |
-| Dot mode | Shrinks the panel to a floating dot. Click to start or stop, drag to move and right-click to restore the panel. Teal means ready, red means recording and amber means finishing. |
+| Language | **Auto** detects English or Persian from speech and can switch during a recording. For short or ambiguous phrases, select **English** or **Persian** directly. |
+| Pause | The amount of silence that ends a phrase. Choose 0.5, 1, 2 or 3 seconds. Start with **1 s**. Shorter pauses can split a sentence. Recognition adds processing time. |
+| Dot mode | Shrinks the panel to a floating dot. Click to start or stop, drag to move and right-click to restore the panel. Gray means ready, red means listening or a microphone error, blue means transcribing and amber means no speech was heard. |
 | Copy | Copies the full transcript. Use it if automatic insertion stops or an editor rejects input. |
 
-DeskDict checks the foreground window and focused control before sending each phrase as Unicode input. If the destination differs or sending fails, automatic insertion stops for that session. Some editors share a single native control across fields and elevated apps can reject input. If Windows reports no microphone, select a default input in **Sound settings** and press **Record** again.
+Nevisa checks the foreground window and focused control before sending each phrase as Unicode input. If the destination differs or sending fails, automatic insertion stops for that session. Some editors share a single native control across fields and elevated apps can reject input. If Windows reports no microphone, select a default input in **Sound settings** and press **Start recording** again.
 
 ### Save an audio recording as text
 
-1. Choose **Auto**, **English** or **فارسی** under **Language**. **Pause** applies only to microphone dictation.
+1. Choose **Auto**, **English** or **Persian** under **Language**. **Pause** applies only to microphone dictation.
 2. Click **Transcribe file…** and select one recording. The panel shows how much audio has been processed. Use **Cancel** to stop.
 3. When **Save transcript** opens, choose where to save the UTF-8 `.txt` file. For example, `meeting.wav` suggests `meeting.txt`. Windows asks before replacing an existing file. If you dismiss the save dialog, **Copy** still holds the transcript.
 
@@ -67,10 +67,10 @@ The widget runs through XWayland and uses AT-SPI to insert into the focused acce
 From the portable Windows folder in PowerShell, run
 
 ```powershell
-.\DeskDict.exe --cli --lang en
-.\DeskDict.exe --cli --lang fa --wav speech.wav
-.\DeskDict.exe --cli --file "meeting.wav" --output "meeting.txt"
-.\DeskDict.exe --help
+.\Nevisa.exe --cli --lang en
+.\Nevisa.exe --cli --lang fa --wav speech.wav
+.\Nevisa.exe --cli --file "meeting.wav" --output "meeting.txt"
+.\Nevisa.exe --help
 ```
 
 On Linux use `./dictate --lang en` or `./dictate --lang fa --wav speech.wav`.

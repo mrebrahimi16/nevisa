@@ -5,10 +5,11 @@ use std::sync::{
 use tinyasr::{Event, Session};
 
 pub const UPDATE: u32 = 0x8002;
-pub const LANGUAGES: [&str; 3] = ["Auto", "English", "فارسی"];
-pub const PAUSES: [u32; 6] = [200, 300, 500, 1000, 2000, 3000];
+pub const LANGUAGES: [&str; 3] = ["Auto", "English", "Persian"];
+pub const PAUSES: [u32; 4] = [500, 1000, 2000, 3000];
 
 pub enum Update {
+    Listening,
     Text(String),
     FileProgress(usize),
     FileText(String),
@@ -45,6 +46,7 @@ impl Worker {
 
     fn listen(&self, lang: usize, pause: u32) -> Result<(), String> {
         let mic = Recording::start(self.stop.clone())?;
+        self.send(Update::Listening);
         let models = models()?;
         self.decode(&models, lang, pause, mic.blocks.iter(), &mic.captured);
         mic.finish()
