@@ -20,14 +20,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libatspi2.0-dev libpulse-dev pkg-config
-      - name: Locate Windows SDK resource compiler
+      - name: Configure Windows SDK resource compiler and headers
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $rc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" |
-            Sort-Object FullName -Descending | Select-Object -First 1
-          if (!$rc) { throw 'Windows SDK resource compiler missing' }
+          $sdk = "${env:ProgramFiles(x86)}\Windows Kits\10"
+          $rc = Get-ChildItem "$sdk\bin\*\x64\rc.exe" |
+            Where-Object { Test-Path "$sdk\Include\$($_.Directory.Parent.Name)\um\windows.h" } |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (!$rc) { throw 'No Windows SDK with both rc.exe and windows.h found' }
+          $includeDir = "$sdk\Include\$($rc.Directory.Parent.Name)"
           $rc.DirectoryName >> $env:GITHUB_PATH
+          "INCLUDE=$includeDir\um;$includeDir\shared;$includeDir\ucrt;$env:INCLUDE" >> $env:GITHUB_ENV
       - name: Build and test
         shell: bash
         run: |
