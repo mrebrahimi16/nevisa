@@ -16,16 +16,17 @@ BEGIN
     COMBOBOX 103, 70, 96, 110, 82, CBS_DROPDOWNLIST | WS_TABSTOP
     LTEXT "Pause", 114, 12, 119, 50, 16, SS_NOTIFY
     COMBOBOX 104, 70, 119, 110, 99, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT "Theme", 117, 12, 142, 50, 16
+    COMBOBOX 116, 70, 142, 110, 82, CBS_DROPDOWNLIST | WS_TABSTOP
     PUSHBUTTON "Transcribe file", 109, 10, 148, 87, 19
     PUSHBUTTON "Copy", 106, 103, 148, 87, 19, WS_DISABLED
     PUSHBUTTON "Sound settings", 105, 10, 172, 180, 19
     LTEXT "Ready", 108, 0, 196, 200, 24, SS_NOPREFIX | WS_CLIPSIBLINGS
-    CONTROL "Sound settings", 115, "Button", WS_CHILD | WS_TABSTOP | NOT WS_VISIBLE, 130, 199, 61, 17
 END
 
 STRINGTABLE
 BEGIN
-    101 "Shrinks the app into a small floating dot. Right-click the dot to bring this window back."
+    101 "Hover to expand the dot. Click to record or stop, drag to move, or right-click to restore the panel."
     102 "Start or stop dictation. Text is typed into the app you were last using."
     103 "Language you speak. Auto detects it per sentence. Pick a specific one if results get mixed up."
     104 "How long you must stay silent before a sentence is finalized. Short: faster text but sentences may be cut. Long: fewer cuts, slower output."

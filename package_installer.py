@@ -18,33 +18,30 @@ def write(path, content, mode=0o644):
 
 def build_deb():
     arch = subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip()
-    package = DIST / f"deskdict_0.1.0_{arch}.deb"
+    package = DIST / f"nevisa_0.1.0_{arch}.deb"
     with tempfile.TemporaryDirectory() as stage:
         root = Path(stage)
-        app = root / "usr/lib/deskdict"
+        app = root / "usr/lib/nevisa"
         app.mkdir(parents=True)
-        for name in ("core.py", "linux_widget.py", "deskdict-engine"):
-            shutil.copyfile(DIST / "DeskDict" / name, app / name)
-        (app / "deskdict-engine").chmod(0o755)
-        shutil.copytree(DIST / "DeskDict/models", app / "models")
-        for command, script in [("deskdict", "linux_widget.py"), ("deskdict-cli", "core.py")]:
-            write(root / "usr/bin" / command,
-                  f'#!/bin/sh\nexec /usr/bin/python3 /usr/lib/deskdict/{script} "$@"\n', 0o755)
-        desktop = root / "usr/share/applications/deskdict.desktop"
-        write(desktop, (ROOT / "packaging/deskdict.desktop").read_text())
-        docs = root / "usr/share/doc/deskdict"
+        shutil.copy2(DIST / "Nevisa/Nevisa", app / "Nevisa")
+        shutil.copytree(DIST / "Nevisa/models", app / "models")
+        (root / "usr/bin").mkdir(parents=True)
+        (root / "usr/bin/nevisa").symlink_to("../lib/nevisa/Nevisa")
+        desktop = root / "usr/share/applications/nevisa.desktop"
+        write(desktop, (ROOT / "packaging/nevisa.desktop").read_text())
+        docs = root / "usr/share/doc/nevisa"
         write(docs / "copyright", (ROOT / "LICENSE").read_text())
         for name in ("README.md", "README.fa.md"):
             write(docs / name, (ROOT / name).read_text(encoding="utf-8"))
         (docs / "assets").mkdir()
         shutil.copyfile(ROOT / "assets/windows-panel.png", docs / "assets/windows-panel.png")
-        write(root / "DEBIAN/control", f"""Package: deskdict
+        write(root / "DEBIAN/control", f"""Package: nevisa
 Version: 0.1.0
 Architecture: {arch}
-Maintainer: DeskDict contributors
+Maintainer: Nevisa contributors <noreply@users.noreply.github.com>
 Section: sound
 Priority: optional
-Depends: libc6 (>= 2.34), libgcc-s1, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-atspi-2.0, pipewire-bin, xwayland
+Depends: libc6 (>= 2.34), libgcc-s1, libgtk-3-0, libatspi2.0-0, libpulse0, xwayland
 Description: Offline English and Persian dictation
  Floating GNOME dictation widget and microphone CLI with bundled TinyASR models.
 """)
@@ -74,4 +71,7 @@ def build_windows():
 
 if __name__ == "__main__":
     subprocess.run([sys.executable, ROOT / "build.py"], check=True)
+    if sys.platform == "darwin":
+        print(DIST / "Nevisa/Nevisa.app")
+        sys.exit(0)
     print(build_windows() if os.name == "nt" else build_deb())

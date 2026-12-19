@@ -1,9 +1,10 @@
-use crate::{audio::{Recording, pcm}, models, win::PostMessageW};
+use crate::{audio::{Recording, pcm}, models};
 use std::sync::{
     Arc, atomic::{AtomicBool, AtomicUsize, Ordering}, mpsc::{self, Receiver, Sender},
 };
 use tinyasr::{Event, Session};
 
+#[cfg(windows)]
 pub const UPDATE: u32 = 0x8002;
 pub const LANGUAGES: [&str; 3] = ["Auto", "English", "Persian"];
 pub const PAUSES: [u32; 4] = [500, 1000, 2000, 3000];
@@ -40,14 +41,22 @@ struct Worker {
 impl Worker {
     fn send(&self, msg: Update) {
         if self.tx.send(msg).is_ok() {
-            unsafe { PostMessageW(self.window, UPDATE, 0, 0); }
+            #[cfg(windows)]
+            unsafe { crate::win::PostMessageW(self.window, UPDATE, 0, 0); }
         }
     }
 
     fn listen(&self, lang: usize, pause: u32) -> Result<(), String> {
         let mic = Recording::start(self.stop.clone())?;
         self.send(Update::Listening);
-        let models = models()?;
+        let models = match models() {
+            Ok(models)=>models,
+            Err(error)=>{
+                self.stop.store(true,Ordering::Release);
+                let _ = mic.finish();
+                return Err(error);
+            }
+        };
         self.decode(&models, lang, pause, mic.blocks.iter(), &mic.captured);
         mic.finish()
     }

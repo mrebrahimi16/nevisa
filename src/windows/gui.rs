@@ -1,3 +1,4 @@
+#[path="gui/panel.rs"]
 mod panel;
 use panel::State;
 use crate::{
@@ -20,6 +21,7 @@ const WM_CAPTURECHANGED: u32 = 0x0215;
 const DOT: i32 = 101;
 const RECORD: i32 = 102;
 const LANGUAGE: i32 = 103;
+const THEME: i32 = 116;
 const PAUSE: i32 = 104;
 const SOUND: i32 = 105;
 const COPY: i32 = 106;
@@ -117,6 +119,7 @@ struct App {
     panel: isize,
     dot: isize,
     mini: bool,
+    island: dot::Island,
     drag: Option<Drag>,
     task: Option<Live>,
     file: Option<PathBuf>,
@@ -137,6 +140,11 @@ impl App {
         panel::status(self.panel,state,text);
     }
 
+    fn draw_dot(&mut self) -> std::io::Result<()> {
+        let state=panel::state();
+        self.island.frame(self.dot,state.color(),state==State::Listening,state==State::Busy,self.drag.is_some())
+    }
+
     fn refresh(&mut self) {
         let active = self.task.is_some();
         let file = self.file.is_some();
@@ -149,12 +157,13 @@ impl App {
         self.enable(PAUSE, !active);
         self.enable(LANGUAGE, !active);
         if self.mini {
-            if let Err(e) = dot::paint(self.dot, panel::state().color()) {
+            if let Err(e) = self.draw_dot() {
                 self.mini = false;
                 self.label(STATUS, &e.to_string());
             }
         }
         unsafe {
+            if !self.mini { self.island.hide(self.dot); }
             ShowWindow(if self.mini { self.panel } else { self.dot }, 0);
             ShowWindow(if self.mini { self.dot } else { self.panel }, 4);
         }
@@ -242,6 +251,7 @@ impl App {
                     self.enable(COPY, true);
                 }
                 Update::Done(result) => {
+                    self.island.hover=false;
                     self.task = None;
                     let file = self.file.take();
                     let cancelled = file.is_some() && self.finishing;
@@ -290,7 +300,7 @@ impl App {
                 let item=GetDlgItem(self.panel,if id==113 {LANGUAGE}else{PAUSE});
                 SendMessageW(item,0x14f,1,0);
             },
-            SOUND | 115 => unsafe {
+            SOUND => unsafe {
                 if ShellExecuteW(self.panel, 0, wide("ms-settings:sound").as_ptr(), 0, 0, 1) <= 32 {
                     self.label(STATUS, "Cannot open Windows sound settings");
                 }
@@ -308,6 +318,18 @@ impl App {
     fn mouse(&mut self, msg: &Message) {
         unsafe {
             match msg.id {
+                0x113 if msg.w==73 && self.mini => {
+                    if self.draw_dot().is_err() { self.command(DOT); }
+                }
+                WM_MOUSEMOVE if self.drag.is_none() && !self.island.hover && self.mini => {
+                    panel::track_leave(self.dot);
+                    self.island.hover=true;
+                    if self.draw_dot().is_err() { self.command(DOT); }
+                }
+                0x2a3 if self.mini => {
+                    self.island.hover=false;
+                    if self.draw_dot().is_err() { self.command(DOT); }
+                }
                 WM_RBUTTONUP => self.command(DOT),
                 WM_LBUTTONDOWN => {
                     let mut rect = [0; 4];
@@ -329,7 +351,11 @@ impl App {
                 },
                 WM_LBUTTONUP => {
                     ReleaseCapture();
-                    if self.drag.take().is_some_and(|d| !d.moved) { self.toggle(); }
+                    if self.island.hover { panel::track_leave(self.dot); }
+                    if let Some(drag)=self.drag.take().filter(|d| !d.moved) {
+                        if self.island.restore_hit(drag.from.x-drag.origin.x) { self.command(DOT); }
+                        else { self.toggle(); }
+                    }
                 }
                 WM_CAPTURECHANGED => self.drag = None,
                 _ => (),
@@ -353,13 +379,14 @@ pub fn run() -> ExitCode {
         }
         let pauses = PAUSES.map(|ms| format!("{} s", ms as f32 / 1000.));
         if !fill_choices(panel, LANGUAGE, &LANGUAGES, 0)
+            || !panel::init_theme(panel)
             || !fill_choices(panel, PAUSE, &pauses, 1) {
             MessageBoxW(0, wide("Cannot load dictation settings.").as_ptr(), wide("Nevisa").as_ptr(), 16);
             return ExitCode::FAILURE;
         }
         let mut app = App { panel, dot, ..Default::default() };
         let tips=add_hints(panel,module,&[(DOT,DOT),(RECORD,RECORD),(LANGUAGE,LANGUAGE),
-            (113,LANGUAGE),(PAUSE,PAUSE),(114,PAUSE),(FILE,FILE),(COPY,COPY),(SOUND,SOUND),(115,SOUND)]);
+            (113,LANGUAGE),(PAUSE,PAUSE),(114,PAUSE),(FILE,FILE),(COPY,COPY),(SOUND,SOUND)]);
         panel::init(panel,tips);
         panel::status(panel,State::Ready,"Ready");
         let icon = LoadIconW(module, 1);

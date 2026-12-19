@@ -8,6 +8,9 @@ use std::{
     thread,
 };
 
+// One microphone session per process. Only the latest level is needed for the floating meter.
+pub static LEVEL: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 const SAMPLES: usize = 1600; // 100 ms of mono PCM
 type Block = Box<[i16]>;
 
@@ -127,6 +130,8 @@ impl Device {
                 if n > 0 {
                     last = std::time::Instant::now();
                     received = true;
+                    let peak=self.data[next][..n].iter().map(|s|s.unsigned_abs()).max().unwrap_or(0);
+                    LEVEL.store(((peak as f32 / 96.).sqrt() as u8).min(10), Ordering::Relaxed);
                     count.fetch_add(n, Ordering::Relaxed);
                     match tx.try_send(self.data[next][..n].into()) {
                         Ok(()) => (),
@@ -155,6 +160,7 @@ pub struct Recording {
 
 impl Recording {
     pub fn start(stop: Arc<AtomicBool>) -> Result<Self, String> {
+        LEVEL.store(0, Ordering::Relaxed);
         let (tx, blocks) = mpsc::sync_channel(600); // at most one minute of backlog
         let (ready, opened) = mpsc::channel();
         let captured = Arc::new(AtomicUsize::new(0));

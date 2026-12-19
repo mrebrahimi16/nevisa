@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=DeskDict
+Name=Nevisa
 Comment=Dictate in English or Persian
-Exec=deskdict
+Exec=nevisa
 Icon=audio-input-microphone
 Terminal=false
 Categories=AudioVideo;Audio;

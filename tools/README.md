@@ -33,7 +33,7 @@ After building the Windows folder, feed recorded English speech into the GUI dec
 
 ```powershell
 $env:NEVISA_TEST_WAV = 'speech.wav'
-cargo test --release --locked --offline --features windows-app -- --include-ignored
+cargo test --release --locked --offline -- --include-ignored
 ```
 
 ## Manual microphone comparison

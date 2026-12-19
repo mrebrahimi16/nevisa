@@ -1,117 +1,167 @@
-use std::{
-    env,
-    io::{self, Read, Write},
-    process::ExitCode,
-};
-use tinyasr::{DEFAULT_BEAM, Event, Session, Transcription};
+#[cfg_attr(windows,path="windows/audio.rs")]
+#[cfg_attr(not(windows),path="desktop/audio.rs")]
+mod audio;
+#[cfg_attr(windows,path="windows/gui.rs")]
+#[cfg_attr(not(windows),path="desktop/gui.rs")]
+mod gui;
+mod live;
+mod files;
+#[cfg(windows)]
+#[path="windows/dot.rs"]
+mod dot;
+#[cfg(windows)]
+#[path="windows/win.rs"]
+mod win;
+#[cfg(windows)]
+#[path="windows/media.rs"]
+mod media;
 
-fn recognize() -> Result<(), Box<dyn std::error::Error>> {
-    let lang = env::args().nth(1).ok_or("expected en, fa or auto")?;
-    if !matches!(lang.as_str(), "en" | "fa" | "auto") {
-        return Err("expected en, fa or auto".into());
+use audio::{Recording, pcm};
+use std::{
+    env, fs, io::{self, Write}, process::ExitCode,
+    sync::{Arc, atomic::{AtomicBool, Ordering}},
+};
+use tinyasr::{DEFAULT_BEAM, Models, Transcription};
+
+fn models() -> Result<Models, String> {
+    let path = env::current_exe().map_err(|e| e.to_string())?
+        .with_file_name("models");
+    #[cfg(target_os="macos")]
+    let path = if path.is_dir() {path} else {path.parent().unwrap().join("../Resources/models")};
+    nevisa::load_models(&path).map_err(|e| format!("Check files in models folder. {e}"))
+}
+
+fn wav(bytes: &[u8]) -> Result<&[u8], &'static str> {
+    const BAD: &str = "Invalid or truncated WAV file";
+    const FORMAT: &str = "Expected mono 16000 Hz 16-bit PCM WAV";
+    let size = |b: &[u8]| u32::from_le_bytes(b.try_into().unwrap()) as usize;
+    if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return Err(BAD);
     }
-    let base = env::current_exe()?.parent().unwrap().join("models");
-    let models = nevisa::load_models(&base)?;
-    if env::args().nth(2).as_deref() == Some("--stream") {
-        let silence_ms: u32 = env::args().nth(3).as_deref().unwrap_or("1000").parse()?;
-        if !(200..=3000).contains(&silence_ms) { return Err("pause must be 200 to 3000 ms".into()); }
-        let languages: Vec<&str> = if lang == "auto" { vec!["en", "fa"] } else { vec![&lang] };
-        let mut session = Session::new(&models, &languages, Default::default());
-        session.set_silence_frames(silence_ms.div_ceil(40));
-        let mut input = io::stdin().lock();
-        let mut output = io::stdout().lock();
-        let mut first = true;
-        let mut processed = 0usize;
-        let mut reported = 0usize;
-        let mut bytes = [0u8; 10240];
-        let framed = env::args().nth(4).as_deref() == Some("--framed");
-        loop {
-            let mut switch = None;
-            let used = if framed {
-                let mut header = [0u8; 4];
-                if input.read(&mut header[..1])? == 0 { 0 } else {
-                    input.read_exact(&mut header[1..])?;
-                    match u32::from_le_bytes(header) {
-                        u32::MAX => { switch = Some("en"); 0 },
-                        n if n == u32::MAX - 1 => { switch = Some("fa"); 0 },
-                        n if n > 0 && n <= bytes.len() as u32 => {
-                            input.read_exact(&mut bytes[..n as usize])?;
-                            n as usize
-                        },
-                        _ => return Err("invalid audio frame".into()),
-                    }
+    let mut chunks = bytes.get(12..8 + size(&bytes[4..8])).ok_or(BAD)?;
+    let mut valid = false;
+    while chunks.len() >= 8 {
+        let n = size(&chunks[4..8]);
+        let chunk = chunks.get(8..8 + n).ok_or(BAD)?;
+        match &chunks[..4] {
+            b"fmt " => {
+                if chunk.len() < 16 || chunk[..4] != [1, 0, 1, 0] ||
+                    size(&chunk[4..8]) != 16000 || chunk[12..16] != [2, 0, 16, 0] {
+                    return Err(FORMAT);
                 }
-            } else {
-                let mut used = 0;
-                while used < bytes.len() {
-                    let n = input.read(&mut bytes[used..])?;
-                    if n == 0 { break; }
-                    used += n;
-                }
-                used
-            };
-            if used % 2 != 0 { return Err("incomplete PCM sample".into()); }
-            let audio: Vec<_> = bytes[..used].chunks_exact(2)
-                .map(|v| i16::from_le_bytes([v[0], v[1]]) as f32 / 32768.0).collect();
-            let events = if used == 0 { session.finish() } else { session.push(&audio) };
-            for event in events {
-                match event {
-                    Event::Commit(words) => {
-                        let mut text = String::new();
-                        for word in words {
-                            if !first && !word.join { text.push(' '); }
-                            first = false;
-                            text.push_str(&word.text);
-                        }
-                        if !text.is_empty() { writeln!(output, "T{text}")?; output.flush()?; }
-                    },
-                    Event::Language(code) if lang == "auto" => {
-                        writeln!(output, "L{code}")?;
-                        output.flush()?;
-                    },
-                    _ => {},
-                }
+                valid = true;
             }
-            processed += used / 2;
-            if processed - reported >= 16000 {
-                writeln!(output, "P{processed}")?;
-                output.flush()?;
-                reported = processed;
-            }
-            if let Some(next) = switch {
-                session = Session::new(&models, &[next], Default::default());
-                session.set_silence_frames(silence_ms.div_ceil(40));
-            } else if used == 0 { break; }
+            b"data" if valid && n % 2 == 0 => return Ok(chunk),
+            _ => (),
         }
-        return Ok(());
+        chunks = chunks.get(8 + n + n % 2..).ok_or(BAD)?;
     }
-    if lang == "auto" { return Err("auto requires --stream".into()); }
-    let mut bytes = Vec::new();
-    io::stdin().read_to_end(&mut bytes)?;
-    if bytes.len() % 2 != 0 {
-        return Err("incomplete PCM sample".into());
+    Err(BAD)
+}
+
+fn microphone() -> Result<Vec<f32>, String> {
+    let stop = Arc::new(AtomicBool::new(false));
+    let mic = Recording::start(stop.clone())?;
+    let read = std::thread::spawn(move || {
+        let mut audio = Vec::new();
+        for block in &mic.blocks {
+            audio.extend(block.iter().copied().map(pcm));
+        }
+        mic.finish().map(|_| audio)
+    });
+    eprintln!("Recording. Press Enter to finish.");
+    let input = io::stdin().read_line(&mut String::new());
+    stop.store(true, Ordering::Release);
+    input.map_err(|e| e.to_string())?;
+    read.join().map_err(|_| "Recording failed")?
+}
+
+fn cli() -> Result<(), String> {
+    let mut args = env::args_os().skip(1);
+    let mut language = None;
+    let mut file = None;
+    let mut output = None;
+    while let Some(arg) = args.next() {
+        match arg.to_str() {
+            Some("--cli") => (),
+            Some("--help" | "-h") => {
+                let app = if cfg!(windows) { "Nevisa.exe" } else { "Nevisa" };
+                let formats = if cfg!(windows) { "Windows audio codecs" } else { "mono 16 kHz 16-bit PCM WAV" };
+                println!("{app}                     Open the desktop panel\n\
+                          {app} --cli [--lang en|fa] [--wav FILE] [--output FILE.txt]\n\
+                          {app} --cli --file AUDIO [--lang auto|en|fa] [--output FILE.txt]\n\
+                          --file uses {formats} and defaults to automatic language.\n\
+                          --output creates a new UTF-8 text file without overwriting.\n\
+                          Without a WAV, record the default microphone until Enter.\n\
+                          WAV format: mono, 16000 Hz, 16-bit PCM.");
+                return Ok(());
+            }
+            Some("--lang") => language = Some(match args.next().as_deref().and_then(|v| v.to_str()) {
+                Some("en") => "en",
+                Some("fa") => "fa",
+                Some("auto") => "auto",
+                _ => return Err("Expected --lang auto, en or fa".into()),
+            }),
+            Some("--wav" | "--file") => {
+                if file.is_some() { return Err("Select one input file at a time.".into()); }
+                file = Some((arg == "--file", args.next().ok_or("Missing audio path")?));
+            }
+            Some("--output") => output = Some(args.next().ok_or("Missing output path")?),
+            _ => return Err(format!("Unknown option {}. See --help.", arg.to_string_lossy())),
+        }
     }
-    let audio: Vec<_> = bytes
-        .chunks_exact(2)
-        .map(|v| i16::from_le_bytes([v[0], v[1]]) as f32 / 32768.0)
-        .collect();
+    let print = |text: &str| match &output {
+        Some(path) => files::save(std::path::Path::new(path), text, false),
+        None => writeln!(io::stdout().lock(), "{text}").map_err(|e| e.to_string()),
+    };
+    if let Some((true, path)) = &file {
+        let lang = match language { Some("en") => 1, Some("fa") => 2, _ => 0 };
+        let text = files::transcribe(std::path::Path::new(path), lang, |_| Ok(()))?;
+        return print(&text);
+    }
+    let language = language.unwrap_or("en");
+    if language == "auto" { return Err("Use --file for automatic language detection.".into()); }
+    let audio = if let Some((_, path)) = file {
+        let bytes = fs::read(path).map_err(|e| e.to_string())?;
+        wav(&bytes)?.chunks_exact(2)
+            .map(|pair| pcm(i16::from_le_bytes([pair[0], pair[1]]))).collect()
+    } else {
+        microphone()?
+    };
+    let models = models()?;
     let mut text = String::new();
-    for word in Transcription::new(&models, &audio, &[&lang], DEFAULT_BEAM).flatten() {
-        if !text.is_empty() && !word.join {
-            text.push(' ');
-        }
+    for word in Transcription::new(&models, &audio, &[language], DEFAULT_BEAM).flatten() {
+        if !text.is_empty() && !word.join { text.push(' '); }
         text.push_str(&word.text);
     }
-    println!("{text}");
-    Ok(())
+    print(&text)
 }
 
 fn main() -> ExitCode {
-    match recognize() {
+    #[cfg(target_os="linux")]
+    if env::args_os().len()==2 && env::args_os().nth(1).unwrap()=="--toggle" { return gui::run(); }
+    if env::args_os().len() == 1 {
+        return gui::run();
+    }
+    match cli() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wav_skips_padded_metadata_and_checks_format_and_length() {
+        let mut bytes = b"RIFF0\0\0\0WAVEJUNK\x01\0\0\0x\0fmt \x10\0\0\0\x01\0\x01\0\x80\x3e\0\0\0\x7d\0\0\x02\0\x10\0data\x02\0\0\0\xff\x7f".to_vec();
+        assert_eq!(wav(&bytes).unwrap(), [255, 127]);
+        assert!(wav(&bytes[..54]).is_err());
+        bytes[32] = 2;
+        assert!(wav(&bytes).is_err());
     }
 }

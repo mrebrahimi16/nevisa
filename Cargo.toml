@@ -3,19 +3,10 @@ name = "nevisa"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-default-run = "deskdict-engine"
-
-[[bin]]
-name = "deskdict-engine"
-path = "src/main.rs"
-
-[features]
-windows-app = []
 
 [[bin]]
 name = "Nevisa"
-path = "src/windows/main.rs"
-required-features = ["windows-app"]
+path = "src/main.rs"
 
 [dependencies]
 tinyasr = {path = "vendor/tinyasr"}
