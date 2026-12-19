@@ -76,14 +76,63 @@
 
 ## ساخت از کد منبع
 
-برای ساخت به Rust با پشتیبانی از ویرایش ۲۰۲۴ و Python 3 برای بسته‌بندی نیاز دارید. مدل‌ها و TinyASR در مخزن هستند. در ویندوز MinGW و windres یا MSVC و rc.exe و در مک ابزار خط فرمان Xcode لازم است. در اوبونتو بسته‌های `build-essential pkg-config libgtk-3-dev libatspi2.0-dev libpulse-dev` را نصب کنید.
+برای ساخت از Rust با پشتیبانی از ویرایش ۲۰۲۴ استفاده کنید. در ویندوز دستورات را در Git Bash با MinGW و windres یا محیط MSVC با rc.exe اجرا کنید. در لینوکس به بسته‌های `build-essential pkg-config libgtk-3-dev libatspi2.0-dev libpulse-dev` و در مک به ابزار خط فرمان Xcode نیاز دارید.
 
-```sh
-python3 build.py
+از ریشهٔ مخزن اجرا کنید. Cargo برنامه را می‌سازد و دستورات بعدی مدل‌ها را برای اجرا آماده می‌کنند. پیش از جایگزینی نسخهٔ قبلی برنامه را ببندید.
+
+```bash
+set -e
+cargo build --release --locked --offline
 cargo test --release --locked --offline
+out=dist/Nevisa
+mkdir -p "$out/assets" "$out/models"
+cp README.md README.fa.md LICENSE "$out/"
+cp assets/windows-panel.png "$out/assets/"
+for model in en-fa.tzf silero_vad.onnx; do
+  gzip -dc "models/$model.gz" > "$out/models/$model.tmp"
+  mv "$out/models/$model.tmp" "$out/models/$model"
+done
+if [ -f target/release/Nevisa.exe ]; then
+  cp target/release/Nevisa.exe "$out/"
+else
+  cp target/release/Nevisa "$out/"
+fi
 ```
 
-در ویندوز از `python` استفاده کنید. پوشهٔ `dist/Nevisa` را با مدل‌هایش منتقل کنید. در مک مدل‌ها داخل بستهٔ برنامه قرار دارند. برای ساخت نصب‌کنندهٔ ویندوز یا بستهٔ دبیان از `python3 package_installer.py` استفاده کنید.
+پوشهٔ `dist/Nevisa` را با مدل‌هایش منتقل کنید. برای ساخت نصب‌کنندهٔ اختیاری ویندوز با Inno Setup دستور `ISCC.exe packaging/windows.iss` را اجرا کنید.
+
+### بستهٔ اختیاری دبیان
+
+```sh
+set -e
+pkg=$(mktemp -d)
+chmod 755 "$pkg"
+mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/nevisa" "$pkg/usr/bin" "$pkg/usr/share/doc/nevisa"
+cp -R dist/Nevisa/Nevisa dist/Nevisa/models "$pkg/usr/lib/nevisa/"
+ln -s ../lib/nevisa/Nevisa "$pkg/usr/bin/nevisa"
+install -Dm644 packaging/nevisa.desktop "$pkg/usr/share/applications/nevisa.desktop"
+cp -R README.md README.fa.md dist/Nevisa/assets "$pkg/usr/share/doc/nevisa/"
+cp LICENSE "$pkg/usr/share/doc/nevisa/copyright"
+arch=$(dpkg --print-architecture)
+sed "s/@ARCH@/$arch/" packaging/debian.control > "$pkg/DEBIAN/control"
+dpkg-deb --root-owner-group --build "$pkg" "dist/nevisa_0.1.0_$arch.deb"
+rm -r -- "$pkg"
+```
+
+### بستهٔ مک با امضای محلی
+
+```sh
+set -e
+app=dist/Nevisa/Nevisa.app
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp packaging/Info.plist "$app/Contents/"
+mv dist/Nevisa/Nevisa "$app/Contents/MacOS/"
+mkdir -p "$app/Contents/Resources/models"
+mv dist/Nevisa/models/* "$app/Contents/Resources/models/"
+rmdir dist/Nevisa/models
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+```
 
 پس از قرار گرفتن گردش کار در شاخهٔ پیش‌فرض گیت‌هاب، در بخش Actions گزینهٔ Build desktop ports و سپس Run workflow را انتخاب کنید. خروجی هر سیستم را جداگانه دریافت کنید. عملکرد میکروفون، مجوزها و درج متن به آزمون روی دستگاه واقعی نیاز دارند.
 

@@ -13,3 +13,4 @@ tinyasr = {path = "vendor/tinyasr"}
 
 [profile.release]
 lto = "thin"
+strip = "symbols"

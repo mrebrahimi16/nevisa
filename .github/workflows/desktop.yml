@@ -20,19 +20,50 @@ jobs:
       - name: Build and test
         run: |
           rustup default stable
-          python3 build.py
-          cargo test --locked --offline --release
+          set -e
+          cargo build --release --locked --offline
+          cargo test --release --locked --offline
+          out=dist/Nevisa
+          mkdir -p "$out/assets" "$out/models"
+          cp README.md README.fa.md LICENSE "$out/"
+          cp assets/windows-panel.png "$out/assets/"
+          for model in en-fa.tzf silero_vad.onnx; do
+            gzip -dc "models/$model.gz" > "$out/models/$model.tmp"
+            mv "$out/models/$model.tmp" "$out/models/$model"
+          done
+          cp target/release/Nevisa "$out/"
       - name: Package Linux
         if: runner.os == 'Linux'
         run: |
           dist/Nevisa/Nevisa --help
-          python3 package_installer.py
+          set -e
+          pkg=$(mktemp -d)
+          chmod 755 "$pkg"
+          mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/nevisa" "$pkg/usr/bin" "$pkg/usr/share/doc/nevisa"
+          cp -R dist/Nevisa/Nevisa dist/Nevisa/models "$pkg/usr/lib/nevisa/"
+          ln -s ../lib/nevisa/Nevisa "$pkg/usr/bin/nevisa"
+          install -Dm644 packaging/nevisa.desktop "$pkg/usr/share/applications/nevisa.desktop"
+          cp -R README.md README.fa.md dist/Nevisa/assets "$pkg/usr/share/doc/nevisa/"
+          cp LICENSE "$pkg/usr/share/doc/nevisa/copyright"
+          arch=$(dpkg --print-architecture)
+          sed "s/@ARCH@/$arch/" packaging/debian.control > "$pkg/DEBIAN/control"
+          dpkg-deb --root-owner-group --build "$pkg" "dist/nevisa_0.1.0_$arch.deb"
+          rm -r -- "$pkg"
           tar -C dist -czf dist/Nevisa-Linux-x64.tar.gz Nevisa
       - name: Package macOS
         if: runner.os == 'macOS'
         run: |
+          set -e
+          app=dist/Nevisa/Nevisa.app
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          cp packaging/Info.plist "$app/Contents/"
+          mv dist/Nevisa/Nevisa "$app/Contents/MacOS/"
+          mkdir -p "$app/Contents/Resources/models"
+          mv dist/Nevisa/models/* "$app/Contents/Resources/models/"
+          rmdir dist/Nevisa/models
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
           dist/Nevisa/Nevisa.app/Contents/MacOS/Nevisa --help
-          codesign --verify --strict dist/Nevisa/Nevisa.app
           ditto -c -k --keepParent dist/Nevisa dist/Nevisa-macOS-$(uname -m).zip
       - uses: actions/upload-artifact@v4
         with:

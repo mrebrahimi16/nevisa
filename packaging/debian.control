@@ -1,0 +1,9 @@
+Package: nevisa
+Version: 0.1.0
+Architecture: @ARCH@
+Maintainer: Nevisa contributors <noreply@users.noreply.github.com>
+Section: sound
+Priority: optional
+Depends: libc6 (>= 2.34), libgcc-s1, libgtk-3-0, libatspi2.0-0, libpulse0, xwayland
+Description: Offline English and Persian dictation
+ Floating GNOME dictation widget and microphone CLI with bundled TinyASR models.

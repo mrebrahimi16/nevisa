@@ -14,7 +14,7 @@ The repository includes the Rust recognition library and both compressed models.
 | Ubuntu GNOME | GTK 3, AT-SPI, PulseAudio or PipeWire with PulseAudio support | New native port awaiting Linux testing |
 | macOS | AppKit, Audio Queue and Accessibility | Experimental. **I have not tested the macOS app.** |
 
-All three share the Rust CLI, model loader and live recognition worker. The desktop apps offer Auto, English and Persian, configurable silence duration and Copy. Python is only used for build and development tools. No Python runtime is needed to dictate.
+All three share the Rust CLI, model loader and live recognition worker. The desktop apps offer Auto, English and Persian, configurable silence duration and Copy. Building, packaging and running Nevisa require no Python.
 
 ## Windows
 
@@ -74,14 +74,63 @@ Microphone mode stops on Enter. Microphone and `--wav` use English by default. S
 
 ## Build from source
 
-Use Rust with edition 2024 support and Python 3 for packaging. Models and TinyASR are included. Cargo runs offline with the lockfile. On Windows install a matching linker and resource compiler (MinGW GCC and windres or MSVC and rc.exe). On macOS use Xcode Command Line Tools. On Ubuntu install `build-essential pkg-config libgtk-3-dev libatspi2.0-dev libpulse-dev`.
+Use Rust with edition 2024 support. On Windows use Git Bash with MinGW and windres or an MSVC environment with rc.exe. On Ubuntu install `build-essential pkg-config libgtk-3-dev libatspi2.0-dev libpulse-dev`. On macOS use Xcode Command Line Tools.
 
-```sh
-python3 build.py
+From the repository root, run `cargo build --release` to compile. The complete sequence below also tests the build and unpacks both bundled models beside the executable. Close any running copy in the output folder first.
+
+```bash
+set -e
+cargo build --release --locked --offline
 cargo test --release --locked --offline
+out=dist/Nevisa
+mkdir -p "$out/assets" "$out/models"
+cp README.md README.fa.md LICENSE "$out/"
+cp assets/windows-panel.png "$out/assets/"
+for model in en-fa.tzf silero_vad.onnx; do
+  gzip -dc "models/$model.gz" > "$out/models/$model.tmp"
+  mv "$out/models/$model.tmp" "$out/models/$model"
+done
+if [ -f target/release/Nevisa.exe ]; then
+  cp target/release/Nevisa.exe "$out/"
+else
+  cp target/release/Nevisa "$out/"
+fi
 ```
 
-On Windows use `python` instead of `python3`. Distribute the complete `dist/Nevisa` folder, including its models. The macOS bundle stores the models in Contents/Resources. For an optional installer run `python3 package_installer.py` with dpkg-deb on Linux or Inno Setup on Windows.
+Distribute the full `dist/Nevisa` folder. For an optional Windows installer, run `ISCC.exe packaging/windows.iss` with Inno Setup 6.3+ on PATH. See [resource measurements](tools/README.md) for the optional Rust benchmark.
+
+### Optional Debian package
+
+```sh
+set -e
+pkg=$(mktemp -d)
+chmod 755 "$pkg"
+mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/nevisa" "$pkg/usr/bin" "$pkg/usr/share/doc/nevisa"
+cp -R dist/Nevisa/Nevisa dist/Nevisa/models "$pkg/usr/lib/nevisa/"
+ln -s ../lib/nevisa/Nevisa "$pkg/usr/bin/nevisa"
+install -Dm644 packaging/nevisa.desktop "$pkg/usr/share/applications/nevisa.desktop"
+cp -R README.md README.fa.md dist/Nevisa/assets "$pkg/usr/share/doc/nevisa/"
+cp LICENSE "$pkg/usr/share/doc/nevisa/copyright"
+arch=$(dpkg --print-architecture)
+sed "s/@ARCH@/$arch/" packaging/debian.control > "$pkg/DEBIAN/control"
+dpkg-deb --root-owner-group --build "$pkg" "dist/nevisa_0.1.0_$arch.deb"
+rm -r -- "$pkg"
+```
+
+### macOS app with an ad hoc signature
+
+```sh
+set -e
+app=dist/Nevisa/Nevisa.app
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp packaging/Info.plist "$app/Contents/"
+mv dist/Nevisa/Nevisa "$app/Contents/MacOS/"
+mkdir -p "$app/Contents/Resources/models"
+mv dist/Nevisa/models/* "$app/Contents/Resources/models/"
+rmdir dist/Nevisa/models
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+```
 
 Once the workflow is on the default GitHub branch, choose **Actions → Build desktop ports → Run workflow** and download the Linux or macOS artifact. The workflow builds on hosted runners and runs automated tests. Microphone, desktop permissions and text insertion still need testing on each OS.
 
