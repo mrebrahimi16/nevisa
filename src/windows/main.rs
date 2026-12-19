@@ -16,7 +16,7 @@ use tinyasr::{DEFAULT_BEAM, Models, Transcription};
 fn models() -> Result<Models, String> {
     let path = env::current_exe().map_err(|e| e.to_string())?
         .with_file_name("models");
-    deskdict_engine::load_models(&path).map_err(|e| format!("Check files in models folder. {e}"))
+    nevisa::load_models(&path).map_err(|e| format!("Check files in models folder. {e}"))
 }
 
 fn wav(bytes: &[u8]) -> Result<&[u8], &'static str> {
@@ -73,9 +73,9 @@ fn cli() -> Result<(), String> {
         match arg.to_str() {
             Some("--cli") => (),
             Some("--help" | "-h") => {
-                println!("DeskDict.exe                     Open the Windows panel\n\
-                          DeskDict.exe --cli [--lang en|fa] [--wav FILE] [--output FILE.txt]\n\
-                          DeskDict.exe --cli --file AUDIO [--lang auto|en|fa] [--output FILE.txt]\n\
+                println!("Nevisa.exe                     Open the Windows panel\n\
+                          Nevisa.exe --cli [--lang en|fa] [--wav FILE] [--output FILE.txt]\n\
+                          Nevisa.exe --cli --file AUDIO [--lang auto|en|fa] [--output FILE.txt]\n\
                           --file uses Windows audio codecs and defaults to automatic language.\n\
                           --output creates a new UTF-8 text file without overwriting.\n\
                           Without a WAV, record the default microphone until Enter.\n\

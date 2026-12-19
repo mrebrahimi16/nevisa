@@ -14,7 +14,7 @@ from resource_monitor import SampleSummary, functions, process_tree, sample
 
 ROOT = Path(__file__).resolve().parents[1]
 OLD = ROOT / "dist/DeskDict-WindowsStyle"
-NEW = ROOT / "dist/DeskDict-Rust"
+NEW = ROOT / "dist/Nevisa"
 kernel = c.WinDLL("kernel32", use_last_error=True)
 user = c.WinDLL("user32", use_last_error=True)
 kernel.CreateJobObjectW.restype = w.HANDLE
@@ -46,7 +46,7 @@ def panel(pids):
 
 def idle(folder, seconds):
     api = functions()
-    proc = sp.Popen([folder / "DeskDict.exe"], creationflags=sp.CREATE_NO_WINDOW)
+    proc = sp.Popen([folder / ("Nevisa.exe" if folder == NEW else "DeskDict.exe")], creationflags=sp.CREATE_NO_WINDOW)
     hwnd = None
     try:
         deadline = time.monotonic() + 15
@@ -140,7 +140,7 @@ def main():
         parser.error("Use 64-bit Python, at least two idle seconds and at least one run")
     with wave.open(str(args.wav)) as f:
         duration = f.getnframes() / f.getframerate()
-    commands = {"python": [OLD / "dictate.exe"], "rust": [NEW / "DeskDict.exe", "--cli"]}
+    commands = {"python": [OLD / "dictate.exe"], "rust": [NEW / "Nevisa.exe", "--cli"]}
     for command in commands.values():
         command.extend(["--lang", "en", "--wav", args.wav.resolve()])
     texts = [sp.check_output(cmd).strip() for cmd in commands.values()]

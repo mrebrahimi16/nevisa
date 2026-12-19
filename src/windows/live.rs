@@ -131,10 +131,10 @@ mod tests {
     use std::{fs, path::Path};
 
     #[test]
-    #[ignore = "requires portable models and an English speech WAV in DESKDICT_TEST_WAV"]
+    #[ignore = "requires portable models and an English speech WAV in NEVISA_TEST_WAV"]
     fn english_stream_commits_before_stop() {
-        let models = deskdict_engine::load_models(Path::new("dist/DeskDict-Rust/models")).unwrap();
-        let file = fs::read(std::env::var_os("DESKDICT_TEST_WAV").unwrap()).unwrap();
+        let models = nevisa::load_models(Path::new("dist/Nevisa/models")).unwrap();
+        let file = fs::read(std::env::var_os("NEVISA_TEST_WAV").unwrap()).unwrap();
         let samples: Vec<_> = crate::wav(&file).unwrap().chunks_exact(2)
             .map(|pair| i16::from_le_bytes([pair[0], pair[1]])).collect();
         let (tx, updates) = mpsc::channel();

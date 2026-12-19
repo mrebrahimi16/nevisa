@@ -1,5 +1,5 @@
 #include <windows.h>
-1 ICON "assets/deskdict.ico"
+1 ICON "assets/nevisa.ico"
 1 24 "assets/windows.manifest"
 
 100 DIALOGEX 0, 0, 200, 220

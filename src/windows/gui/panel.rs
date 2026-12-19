@@ -128,7 +128,7 @@ impl Canvas {
     fn text(&self,mut r:Rect,s:&str,size:i32,color:u32,flags:u32)->i32 {
         let face=if size<0 {"Segoe MDL2 Assets"} else {"Segoe UI"};
         unsafe {
-            let font=CreateFontW(-px(size.abs()),0,0,0,if size>=14{600}else{400},
+            let font=CreateFontW(-px(size.abs()),0,0,0,if size>=16{600}else{400},
                 0,0,0,1,0,0,5,0,wide(face).as_ptr());
             let old=SelectObject(self.0,font);
             SetBkMode(self.0,1);
@@ -150,21 +150,21 @@ fn draw(h:isize,id:i32,c:Canvas) {
     };
     let label=String::from_utf16_lossy(&buf[..n as usize]);
     let [_,_,w,b]=r;
-    let bg=tone(0xfafafa,0x202020);
-    let card=tone(0xf1f3f6,0x191919);
-    let edge=tone(0xd7dce2,0x393939);
-    let fg=tone(0x161b23,0xf5f5f5);
-    let muted=tone(0x515e6e,0xb4bdc8);
-    let accent=tone(0x0067c0,0x69b7ff);
+    let bg=tone(0xf3f3f3,0x202020);
+    let card=tone(0xfbfbfb,0x2b2b2b);
+    let edge=tone(0xe5e5e5,0x1d1d1d);
+    let fg=tone(0x1b1b1b,0xffffff);
+    let muted=tone(0x606060,0xcecece);
+    let accent=tone(0x005fb8,0x60cdff);
     let hover=HOT.get()==id;
     let focus=unsafe { GetFocus()==h };
     let enabled=unsafe { IsWindowEnabled(h)!=0 };
     let state=STATE.get();
     let bar=match state {
-        State::Ready=>tone(0xeff1f4,0x292929),
-        State::Listening|State::MicError=>tone(0xffebeb,0x452329),
-        State::Busy=>tone(0xe4f0ff,0x163656),
-        State::Quiet=>tone(0xfff2d5,0x493616),
+        State::Ready=>tone(0xeaeaea,0x272727),
+        State::Listening|State::MicError=>tone(0xfde7e9,0x442726),
+        State::Busy=>tone(0xe5f1fb,0x203749),
+        State::Quiet=>tone(0xfff4ce,0x433519),
     };
     let base=match id {113|114|LANGUAGE|PAUSE=>card,STATUS|115=>bar,_=>bg};
     c.fill(r,base);
@@ -177,23 +177,23 @@ fn draw(h:isize,id:i32,c:Canvas) {
             c.rounded([px(16),px(180),px(344),px(288)],9,card,edge);
         }
         120=>{
-            c.rounded([0,px(6),px(30),px(36)],9,tone(0xe2efff,0x192939),tone(0xe2efff,0x192939));
+            c.rounded([0,px(6),px(30),px(36)],6,card,edge);
             c.text([0,0,px(30),b],"\u{e720}",-17,accent,CENTER);
-            c.text([px(39),0,w,px(23)],"Nevisa",16,fg,LEFT);
+            c.text([px(39),0,w,px(23)],"Nevisa",18,fg,LEFT);
             c.text([px(39),px(22),w,b],"Offline dictation",12,muted,LEFT);
         }
         107 if label=="Ctrl Alt D"=>{
             for (x,len,key) in [(36,36,"Ctrl"),(76,29,"Alt"),(109,21,"D")] {
                 let chip=[px(x),px(3),px(x+len),b-px(3)];
-                c.rounded(chip,4,card,tone(0xcfd4dc,0x484848));
-                c.text(chip,key,11,fg,CENTER);
+                c.rounded(chip,4,card,tone(0xd1d1d1,0x454545));
+                c.text(chip,key,12,fg,CENTER);
             }
             c.text([px(141),0,w,b],"start / stop from anywhere",12,muted,LEFT);
         }
         107=>{c.text(r,&label,12,muted,CENTER);}
         113|114=>{
-            let x=c.text(r,&label,13,muted,0x420)+px(7);
-            c.text(r,&label,13,muted,LEFT);
+            let x=c.text(r,&label,14,fg,0x420)+px(7);
+            c.text(r,&label,14,fg,LEFT);
             let ink=if hover {accent} else {muted};
             let circle=[x,b/2-px(7),x+px(14),b/2+px(7)];
             c.rounded(circle,7,card,ink);
@@ -204,36 +204,37 @@ fn draw(h:isize,id:i32,c:Canvas) {
             let (icon,color)=match state {
                 State::Ready=>("\u{e930}",muted),
                 State::Busy=>("\u{e9f5}",accent),
-                State::Listening=>("\u{e720}",tone(0xb21d30,0xff8993)),
-                State::Quiet=>("\u{e7ba}",tone(0x865500,0xffca66)),
-                State::MicError=>("\u{ea39}",tone(0xb21d30,0xff8993)),
+                State::Listening=>("\u{e720}",tone(0xc42b1c,0xff99a4)),
+                State::Quiet=>("\u{e7ba}",tone(0x9d5d00,0xfce100)),
+                State::MicError=>("\u{ea39}",tone(0xc42b1c,0xff99a4)),
             };
             c.text([px(13),0,px(35),b],icon,-15,color,CENTER);
             let right=w-px(if state.needs_sound(){132}else{14});
             let mut area=[px(40),0,right,b];
             let mut measured=area;
             unsafe {
-                let font=CreateFontW(-px(12),0,0,0,400,0,0,0,1,0,0,5,0,wide("Segoe UI").as_ptr());
+                let font=CreateFontW(-px(13),0,0,0,400,0,0,0,1,0,0,5,0,wide("Segoe UI").as_ptr());
                 let old=SelectObject(c.0,font);
                 let height=DrawTextW(c.0,wide(&label).as_ptr(),-1,&mut measured,0xc10);
                 SelectObject(c.0,old);
                 DeleteObject(font);
                 area[1]=((b-height)/2).max(0);
             }
-            c.text(area,&label,12,if state==State::Ready{muted}else{fg},0x8010);
+            c.text(area,&label,13,if state==State::Ready{muted}else{fg},0x8010);
         }
         121=>{c.text(r,"\u{e711}",-11,if hover{accent}else{muted},CENTER);}
         _=>{
             let active=id==RECORD && state==State::Listening;
             let combo=matches!(id,LANGUAGE|PAUSE);
             let pressed=!combo && unsafe { SendMessageW(h,0xf2,0,0)&4!=0 };
-            let fill=if active {if hover{0xb51e30}else{0xcd293a}}
-                else if (hover||pressed)&&enabled {tone(0xe6edf7,0x3c4047)}
-                else if id==RECORD {tone(0xffffff,0x303030)}
-                else {tone(0xffffff,0x202020)};
-            let border=if focus||hover&&enabled{accent}else if active{fill}else{tone(0xcdd2da,0x505050)};
-            let color=if active{0xffffff}else if !enabled{tone(0x7d8590,0x939393)}else{fg};
-            c.rounded(r,if combo{5}else{8},fill,border);
+            let primary=id==RECORD && enabled;
+            let fill=if active {if hover{0xab2317}else{0xc42b1c}}
+                else if primary {if pressed{tone(0x337fc6,0x4ca4cc)}else if hover{tone(0x196fbf,0x56b8e5)}else{accent}}
+                else if (hover||pressed)&&enabled {tone(0xf6f6f6,0x404040)}
+                else {tone(0xffffff,0x373737)};
+            let border=if focus{fg}else if primary{fill}else{tone(0xd6d6d6,0x484848)};
+            let color=if active{0xffffff}else if primary{tone(0xffffff,0x000000)}else if !enabled{tone(0x909090,0x909090)}else{fg};
+            c.rounded(r,4,fill,border);
             if combo {
                 c.text([px(14),0,w-px(25),b],&label,14,color,LEFT);
                 c.text([w-px(27),0,w,b],"\u{e70d}",-11,color,CENTER);
@@ -243,7 +244,7 @@ fn draw(h:isize,id:i32,c:Canvas) {
                 DOT=>"\u{ea3a}", RECORD if active=>"\u{e71a}", RECORD=>"\u{e720}",
                 FILE=>"\u{e8e5}", COPY=>"\u{e8c8}", _=>"\u{e9e9}",
             };
-            let size=if id==RECORD {15}else if id==115{12}else{13};
+            let size=if id==RECORD {16}else if id==115{13}else{14};
             let gap=if id==115 {0}else{px(23)};
             let x=(w-c.text(r,&label,size,color,0x420)-gap)/2;
             if id==DOT {

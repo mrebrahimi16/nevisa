@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn text_output_is_utf8_and_preserves_existing_files_until_confirmed() {
-        let dir = std::env::temp_dir().join(format!("deskdict-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("nevisa-test-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let path = dir.join("گفتار.txt");
         save(&path, "سلام", false).unwrap();

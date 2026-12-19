@@ -1,6 +1,6 @@
 # Windows resource comparison
 
-Use 64-bit Python 3 on Windows with both portable folders from this repository's build history. The previous Python build should be in `dist/DeskDict-WindowsStyle` and the Rust build in `dist/DeskDict-Rust`. Supply a mono, 16 kHz, 16-bit PCM WAV containing English speech. Run from the repository root with other dictation windows closed.
+Use 64-bit Python 3 on Windows with both portable folders from this repository's build history. The previous Python build should be in `dist/DeskDict-WindowsStyle` and the Rust build in `dist/Nevisa`. Supply a mono, 16 kHz, 16-bit PCM WAV containing English speech. Run from the repository root with other dictation windows closed.
 
 ```powershell
 python tools/compare_windows.py speech.wav --seconds 20 --runs 5
@@ -32,7 +32,7 @@ WAV results are medians of five launches per build. The initial Rust panel with 
 After building the Windows folder, feed recorded English speech into the GUI decoder in 100 ms blocks. This test checks automatic language detection and verifies that the worker delivers text before the end of the stream.
 
 ```powershell
-$env:DESKDICT_TEST_WAV = 'speech.wav'
+$env:NEVISA_TEST_WAV = 'speech.wav'
 cargo test --release --locked --offline --features windows-app -- --include-ignored
 ```
 

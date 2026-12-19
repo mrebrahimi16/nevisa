@@ -1,27 +1,28 @@
 [Setup]
+; Keep the upgrade identity of existing installations.
 AppId=DeskDict
-AppName=DeskDict
+AppName=Nevisa
 AppVersion=0.1.0
-DefaultDirName={localappdata}\Programs\DeskDict
+DefaultDirName={localappdata}\Programs\Nevisa
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=DeskDict-Setup-x64
+OutputBaseFilename=Nevisa-Setup-x64
 Compression=lzma2
 SolidCompression=yes
-UninstallDisplayIcon={app}\DeskDict.exe
+UninstallDisplayIcon={app}\Nevisa.exe
 WizardStyle=modern
 
 [Files]
-Source: "..\dist\DeskDict-Rust\DeskDict.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\dist\DeskDict-Rust\models\en-fa.tzf"; DestDir: "{app}\models"; Flags: ignoreversion
-Source: "..\dist\DeskDict-Rust\models\silero_vad.onnx"; DestDir: "{app}\models"; Flags: ignoreversion
-Source: "..\dist\DeskDict-Rust\LICENSE"; DestDir: "{app}"
-Source: "..\dist\DeskDict-Rust\README.md"; DestDir: "{app}"
-Source: "..\dist\DeskDict-Rust\README.fa.md"; DestDir: "{app}"
-Source: "..\dist\DeskDict-Rust\assets\windows-panel.png"; DestDir: "{app}\assets"
+Source: "..\dist\Nevisa\Nevisa.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Nevisa\models\en-fa.tzf"; DestDir: "{app}\models"; Flags: ignoreversion
+Source: "..\dist\Nevisa\models\silero_vad.onnx"; DestDir: "{app}\models"; Flags: ignoreversion
+Source: "..\dist\Nevisa\LICENSE"; DestDir: "{app}"
+Source: "..\dist\Nevisa\README.md"; DestDir: "{app}"
+Source: "..\dist\Nevisa\README.fa.md"; DestDir: "{app}"
+Source: "..\dist\Nevisa\assets\windows-panel.png"; DestDir: "{app}\assets"
 
 [Icons]
-Name: "{userprograms}\DeskDict\DeskDict"; Filename: "{app}\DeskDict.exe"
-Name: "{userprograms}\DeskDict\DeskDict CLI"; Filename: "{cmd}"; Parameters: "/K DeskDict.exe --help"; WorkingDir: "{app}"
+Name: "{userprograms}\Nevisa\Nevisa"; Filename: "{app}\Nevisa.exe"
+Name: "{userprograms}\Nevisa\Nevisa CLI"; Filename: "{cmd}"; Parameters: "/K Nevisa.exe --help"; WorkingDir: "{app}"

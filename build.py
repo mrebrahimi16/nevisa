@@ -1,4 +1,4 @@
-"""Prepare a self-contained DeskDict folder (Ubuntu desktop or Windows)."""
+"""Prepare a self-contained Nevisa folder (Ubuntu desktop or Windows)."""
 import gzip
 from pathlib import Path
 import shutil
@@ -7,9 +7,9 @@ import sys
 
 root = Path(__file__).resolve().parent
 windows = sys.platform == "win32"
-out = root / "dist" / ("DeskDict-Rust" if windows else "DeskDict")
+out = root / "dist" / ("Nevisa" if windows else "DeskDict")
 out.mkdir(parents=True, exist_ok=True)
-binary = "DeskDict" if windows else "deskdict-engine"
+binary = "Nevisa" if windows else "deskdict-engine"
 command = ["cargo", "build", "--release", "--locked", "--offline", "--bin", binary]
 if windows:
     command.extend(["--features", "windows-app", "--config", 'profile.release.strip="symbols"'])

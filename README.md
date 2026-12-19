@@ -18,7 +18,7 @@ The repository includes the Rust recognition library and both compressed models.
 
 ## Windows
 
-Double-click `Nevisa.exe` (`DeskDict.exe` in source builds) to open the panel. Keep the `models` folder next to it. The portable Windows x64 build runs without a Python or Rust installation. A terminal window may briefly appear when launching from Explorer.
+Double-click `Nevisa.exe` to open the panel. Keep the `models` folder next to it. The portable Windows x64 build runs without a Python or Rust installation. A terminal window may briefly appear when launching from Explorer.
 
 ![Windows panel with hover help, dictation controls and Transcribe file](assets/windows-panel.png)
 
@@ -50,8 +50,8 @@ File transcription does not type into the active window. The picker offers WAV, 
 
 | Previous executable | Current Windows build |
 | --- | --- |
-| `DeskDict.exe` | Opens the native Rust panel. |
-| `dictate.exe` | Run `DeskDict.exe --cli` with the same `--lang` and `--wav` options. |
+| `DeskDict.exe` | `Nevisa.exe`  Opens the native Rust panel. |
+| `dictate.exe` | Run `Nevisa.exe --cli` with the same `--lang` and `--wav` options. |
 | `deskdict-engine.exe` | The panel and CLI call TinyASR directly in the same process. No separate engine file is required. |
 
 ## Ubuntu GNOME
@@ -103,17 +103,17 @@ For a Debian package, also install `dpkg-deb` and run `python3 package_installer
 
 ```powershell
 python build.py
-.\dist\DeskDict-Rust\DeskDict.exe
+.\dist\Nevisa\Nevisa.exe
 cargo test --locked --offline --features windows-app
 ```
 
-The portable output is `dist/DeskDict-Rust`. For an optional installer use Inno Setup 6.3+ and `python package_installer.py`. The source repository includes instructions in `tools/README.md` for CPU and memory measurements against the earlier Python build.
+The portable output is `dist/Nevisa`. For an optional installer use Inno Setup 6.3+ and `python package_installer.py`. The source repository includes instructions in `tools/README.md` for CPU and memory measurements against the earlier Python build.
 
 The portable folder contains the following runtime files, plus both guides, the panel screenshot and the license.
 
 ```text
-DeskDict-Rust/
-├── DeskDict.exe
+Nevisa/
+├── Nevisa.exe
 └── models/
     ├── en-fa.tzf
     └── silero_vad.onnx
@@ -123,4 +123,4 @@ To share a Windows release, archive the complete output folder. The Git reposito
 
 ## Source and licenses
 
-DeskDict and the vendored TinyASR code are GPL-3.0-or-later; see [LICENSE](LICENSE). TinyASR and the bundled model assets originate from upstream commit `e034289132667fa8e87dd8d474a4dc59d447b2dc`. See [the TinyASR README](https://github.com/dkaraush/tinyasr/blob/e034289132667fa8e87dd8d474a4dc59d447b2dc/README.md) for model, dataset and Silero VAD attribution. Distributors should review and satisfy the applicable source distribution and license requirements.
+Nevisa and the vendored TinyASR code are GPL-3.0-or-later; see [LICENSE](LICENSE). TinyASR and the bundled model assets originate from upstream commit `e034289132667fa8e87dd8d474a4dc59d447b2dc`. See [the TinyASR README](https://github.com/dkaraush/tinyasr/blob/e034289132667fa8e87dd8d474a4dc59d447b2dc/README.md) for model, dataset and Silero VAD attribution. Distributors should review and satisfy the applicable source distribution and license requirements.

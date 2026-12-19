@@ -11,7 +11,7 @@ fn recognize() -> Result<(), Box<dyn std::error::Error>> {
         return Err("expected en, fa or auto".into());
     }
     let base = env::current_exe()?.parent().unwrap().join("models");
-    let models = deskdict_engine::load_models(&base)?;
+    let models = nevisa::load_models(&base)?;
     if env::args().nth(2).as_deref() == Some("--stream") {
         let silence_ms: u32 = env::args().nth(3).as_deref().unwrap_or("1000").parse()?;
         if !(200..=3000).contains(&silence_ms) { return Err("pause must be 200 to 3000 ms".into()); }

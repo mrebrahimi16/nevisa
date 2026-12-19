@@ -69,7 +69,7 @@ def build_windows():
     if not compiler:
         sys.exit("Install Inno Setup 6.3 or later and add ISCC.exe to PATH.")
     subprocess.run([compiler, ROOT / "packaging/windows.iss"], check=True)
-    return DIST / "DeskDict-Setup-x64.exe"
+    return DIST / "Nevisa-Setup-x64.exe"
 
 
 if __name__ == "__main__":
