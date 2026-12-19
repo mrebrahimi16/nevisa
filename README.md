@@ -1,8 +1,16 @@
-# Nevisa
+# Nevisa (نویسا)
 
-[فارسی](README.fa.md)
+[English](README.md) | [فارسی](README.fa.md)
 
-**Dictate in English or Persian without an internet connection.** Nevisa types into the focused text field on Windows, Linux and macOS. [TinyASR](https://github.com/dkaraush/tinyasr) recognizes speech and Silero VAD detects when you speak. Audio stays on your computer.
+[![Desktop CI](https://github.com/mrebrahimi16/nevisa/actions/workflows/desktop.yml/badge.svg?event=push)](https://github.com/mrebrahimi16/nevisa/actions/workflows/desktop.yml)
+![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-2563eb)
+![Language](https://img.shields.io/badge/Language-Rust-b7410e)
+![Offline](https://img.shields.io/badge/Offline-100%25-00756c)
+[![License](https://img.shields.io/badge/License-GPL--3.0--or--later-6454ab)](LICENSE)
+
+**Your voice. Your words. Your device.**
+
+**Dictate in English or Persian without an internet connection.** Nevisa types into the focused text field on Windows, Linux and macOS. [TinyASR](https://github.com/dkaraush/tinyasr) recognizes speech and [Silero VAD](https://github.com/snakers4/silero-vad) detects when you speak. Audio stays on your computer.
 
 The repository includes the Rust recognition library and both compressed models. If you have the source code, follow [Build from source](#build-from-source). If you already have the portable folder, follow the instructions for your platform.
 
@@ -132,8 +140,8 @@ codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ```
 
-Once the workflow is on the default GitHub branch, choose **Actions → Build desktop ports → Run workflow** and download the Linux or macOS artifact. The workflow builds on hosted runners and runs automated tests. Microphone, desktop permissions and text insertion still need testing on each OS.
+Pushing any Git tag triggers **Build desktop ports**. Branch pushes alone skip the workflow. For example, run `git tag v0.1.1` followed by `git push origin v0.1.1`. Download the Windows, Linux or macOS artifact from the resulting run under **Actions**. Microphone, desktop permissions and text insertion still need testing on each OS.
 
 ## Source and licenses
 
-Nevisa and the vendored TinyASR code are GPL-3.0-or-later; see [LICENSE](LICENSE). TinyASR and the bundled model assets originate from upstream commit `e034289132667fa8e87dd8d474a4dc59d447b2dc`. See [the TinyASR README](https://github.com/dkaraush/tinyasr/blob/e034289132667fa8e87dd8d474a4dc59d447b2dc/README.md) for model, dataset and Silero VAD attribution. Distributors should review and satisfy the applicable source distribution and license requirements.
+Nevisa and the vendored TinyASR code are GPL-3.0-or-later; see [LICENSE](LICENSE). TinyASR and the bundled model assets originate from upstream commit `e034289132667fa8e87dd8d474a4dc59d447b2dc`. See [the TinyASR README](https://github.com/dkaraush/tinyasr/blob/e034289132667fa8e87dd8d474a4dc59d447b2dc/README.md) for model, dataset and [Silero VAD](https://github.com/snakers4/silero-vad) attribution. Distributors should review and satisfy the applicable source distribution and license requirements.

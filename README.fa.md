@@ -1,8 +1,16 @@
-# نویسا (Nevisa)
+# Nevisa (نویسا)
 
-[English](README.md)
+[English](README.md) | [فارسی](README.fa.md)
 
-نویسا گفتار فارسی و انگلیسی را در ویندوز، لینوکس و مک به متن تبدیل می‌کند. بازشناسی گفتار با [TinyASR](https://github.com/dkaraush/tinyasr) و تشخیص فعالیت گفتاری با Silero VAD انجام می‌شود. پردازش آفلاین است و صدا به سرویس خارجی فرستاده نمی‌شود.
+[![Desktop CI](https://github.com/mrebrahimi16/nevisa/actions/workflows/desktop.yml/badge.svg?event=push)](https://github.com/mrebrahimi16/nevisa/actions/workflows/desktop.yml)
+![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-2563eb)
+![Language](https://img.shields.io/badge/Language-Rust-b7410e)
+![Offline](https://img.shields.io/badge/Offline-100%25-00756c)
+[![License](https://img.shields.io/badge/License-GPL--3.0--or--later-6454ab)](LICENSE)
+
+**صدای شما. واژه‌های شما. دستگاه شما.**
+
+نویسا گفتار فارسی و انگلیسی را در ویندوز، لینوکس و مک به متن تبدیل می‌کند. بازشناسی گفتار با [TinyASR](https://github.com/dkaraush/tinyasr) و تشخیص فعالیت گفتاری با [Silero VAD](https://github.com/snakers4/silero-vad) انجام می‌شود. پردازش آفلاین است و صدا به سرویس خارجی فرستاده نمی‌شود.
 
 کتابخانهٔ بازشناسی گفتار و هر دو مدل فشرده در مخزن موجودند. اگر کد منبع را دریافت کرده‌اید، بخش [ساخت از کد منبع](#ساخت-از-کد-منبع) را بخوانید. اگر پوشهٔ آمادهٔ برنامه را دارید، به راهنمای سیستم‌عامل خود بروید.
 
@@ -134,8 +142,8 @@ codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ```
 
-پس از قرار گرفتن گردش کار در شاخهٔ پیش‌فرض گیت‌هاب، در بخش Actions گزینهٔ Build desktop ports و سپس Run workflow را انتخاب کنید. خروجی هر سیستم را جداگانه دریافت کنید. عملکرد میکروفون، مجوزها و درج متن به آزمون روی دستگاه واقعی نیاز دارند.
+گردش کار **Build desktop ports** فقط با ارسال برچسب گیت اجرا می‌شود. ارسال تغییرات شاخه به‌تنهایی آن را اجرا نمی‌کند. برای نمونه، ابتدا `git tag v0.1.1` و سپس `git push origin v0.1.1` را اجرا کنید. در بخش **Actions** خروجی ویندوز، لینوکس یا مک را از همان اجرا دریافت کنید. عملکرد میکروفون، مجوزها و درج متن به آزمون روی دستگاه واقعی نیاز دارند.
 
 ## منبع و مجوز
 
-مجوز Nevisa و TinyASR از نوع GPL-3.0-or-later است. [متن مجوز](LICENSE) را ببینید. کد TinyASR و مدل‌ها از نسخهٔ `e034289132667fa8e87dd8d474a4dc59d447b2dc` گرفته شده‌اند. اطلاعات مدل‌ها، داده‌های آموزشی و Silero VAD در [راهنمای TinyASR](https://github.com/dkaraush/tinyasr/blob/e034289132667fa8e87dd8d474a4dc59d447b2dc/README.md) آمده است. هنگام توزیع برنامه، الزامات مجوز و ارائهٔ کد منبع را رعایت کنید.
+مجوز Nevisa و TinyASR از نوع GPL-3.0-or-later است. [متن مجوز](LICENSE) را ببینید. کد TinyASR و مدل‌ها از نسخهٔ `e034289132667fa8e87dd8d474a4dc59d447b2dc` گرفته شده‌اند. اطلاعات مدل‌ها، داده‌های آموزشی و [Silero VAD](https://github.com/snakers4/silero-vad) در [راهنمای TinyASR](https://github.com/dkaraush/tinyasr/blob/e034289132667fa8e87dd8d474a4dc59d447b2dc/README.md) آمده است. هنگام توزیع برنامه، الزامات مجوز و ارائهٔ کد منبع را رعایت کنید.
