@@ -7,7 +7,28 @@ permissions:
   contents: read
 
 jobs:
+  metadata:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+    steps:
+      - id: tag
+        shell: bash
+        run: |
+          # Non-version tags still build artifacts, without publishing a release.
+          if [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            if [[ -n "${BASH_REMATCH[2]}" ]]; then
+              echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
   desktop:
+    needs: metadata
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -73,8 +94,14 @@ jobs:
           cp -R README.md README.fa.md dist/Nevisa/assets "$pkg/usr/share/doc/nevisa/"
           cp LICENSE "$pkg/usr/share/doc/nevisa/copyright"
           arch=$(dpkg --print-architecture)
+          # Debian sorts ~beta before the final version.
+          version=${VERSION/-/\~}
           sed "s/@ARCH@/$arch/" packaging/debian.control > "$pkg/DEBIAN/control"
-          dpkg-deb --root-owner-group --build "$pkg" "dist/nevisa_0.1.0_$arch.deb"
+          if [[ -n "$version" ]]; then
+            sed -i "s/^Version:.*/Version: $version/" "$pkg/DEBIAN/control"
+          fi
+          version=$(awk '/^Version:/ {print $2}' "$pkg/DEBIAN/control")
+          dpkg-deb --root-owner-group --build "$pkg" "dist/nevisa_${version}_$arch.deb"
           rm -r -- "$pkg"
           tar -C dist -czf dist/Nevisa-Linux-x64.tar.gz Nevisa
       - name: Package macOS
@@ -84,6 +111,10 @@ jobs:
           app=dist/Nevisa/Nevisa.app
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           cp packaging/Info.plist "$app/Contents/"
+          if [[ -n "$VERSION" ]]; then
+            plutil -replace CFBundleShortVersionString -string "${VERSION%%-*}" "$app/Contents/Info.plist"
+            plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER" "$app/Contents/Info.plist"
+          fi
           mv dist/Nevisa/Nevisa "$app/Contents/MacOS/"
           mkdir -p "$app/Contents/Resources/models"
           mv dist/Nevisa/models/* "$app/Contents/Resources/models/"
@@ -100,3 +131,38 @@ jobs:
             dist/*.deb
             dist/*.tar.gz
             dist/*.zip
+
+  release:
+    needs: [metadata, desktop]
+    if: needs.metadata.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Nevisa-*
+          merge-multiple: true
+          path: packages
+      - name: Verify packages and publish release
+        working-directory: packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          mac=(Nevisa-macOS-*.zip)
+          [[ ${#mac[@]} == 1 ]] || { echo "Expected exactly one macOS package"; exit 1; }
+          version=${GITHUB_REF_NAME#v}
+          files=(Nevisa-Windows-x64.zip Nevisa-Linux-x64.tar.gz "nevisa_${version/-/\~}_amd64.deb" "${mac[0]}")
+          for file in "${files[@]}"; do
+            [[ -s "$file" ]] || { echo "Missing or empty package: $file"; exit 1; }
+          done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          flags=()
+          if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "Nevisa $GITHUB_REF_NAME" "${flags[@]}" "${files[@]}" SHA256SUMS.txt

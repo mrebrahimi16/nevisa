@@ -2,6 +2,7 @@
 
 [English](README.md) | [فارسی](README.fa.md)
 
+[![Download latest release](https://img.shields.io/badge/Download-latest%20release-00756c)](https://github.com/mrebrahimi16/nevisa/releases/latest)
 [![Desktop CI](https://github.com/mrebrahimi16/nevisa/actions/workflows/desktop.yml/badge.svg?event=push)](https://github.com/mrebrahimi16/nevisa/actions/workflows/desktop.yml)
 ![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-2563eb)
 ![Language](https://img.shields.io/badge/Language-Rust-b7410e)
@@ -58,7 +59,7 @@
 
 ## اوبونتو با GNOME
 
-پس از استخراج بایگانی، در پوشهٔ برنامه دستور `./Nevisa` را اجرا کنید. برای نصب بستهٔ دبیان از `sudo apt install ./nevisa_0.1.0_amd64.deb` و سپس `nevisa` استفاده کنید. برای ضبط به PulseAudio یا PipeWire همراه با pipewire-pulse نیاز دارید. پنل در نشست Wayland به‌طور پیش‌فرض از XWayland استفاده می‌کند.
+پس از استخراج بایگانی، در پوشهٔ برنامه دستور `./Nevisa` را اجرا کنید. برای نصب بستهٔ دبیان از `sudo apt install ./nevisa_0.1.2_amd64.deb` و سپس `nevisa` استفاده کنید. برای ضبط به PulseAudio یا PipeWire همراه با pipewire-pulse نیاز دارید. پنل در نشست Wayland به‌طور پیش‌فرض از XWayland استفاده می‌کند.
 
 برای تعریف میانبر سراسری در تنظیمات GNOME دستور `/usr/bin/nevisa --toggle` یا مسیر کامل فایل اجرایی همراه با `--toggle` را وارد کنید. پس از اجرای برنامه کادر مقصد را انتخاب کنید. اگر AT-SPI امکان درج متن را نداد، از Copy استفاده کنید.
 
@@ -142,7 +143,7 @@ codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ```
 
-گردش کار **Build desktop ports** فقط با ارسال برچسب گیت اجرا می‌شود. ارسال تغییرات شاخه به‌تنهایی آن را اجرا نمی‌کند. برای نمونه، ابتدا `git tag v0.1.1` و سپس `git push origin v0.1.1` را اجرا کنید. در بخش **Actions** خروجی ویندوز، لینوکس یا مک را از همان اجرا دریافت کنید. عملکرد میکروفون، مجوزها و درج متن به آزمون روی دستگاه واقعی نیاز دارند.
+با ارسال برچسبی مانند `v0.1.2`، ساخت نسخه‌های ویندوز، لینوکس و مک آغاز می‌شود. پس از موفقیت هر سه، چهار بسته، یادداشت انتشار و فایل `SHA256SUMS.txt` در [صفحهٔ انتشارها](https://github.com/mrebrahimi16/nevisa/releases) منتشر می‌شوند. برچسب‌هایی مانند `v0.2.0-beta.1` و `v0.2.0-rc.1` پیش‌انتشار ایجاد می‌کنند. سایر برچسب‌ها فقط خروجی ساخت دارند. ارسال شاخه به‌تنهایی گردش کار را اجرا نمی‌کند.
 
 ## منبع و مجوز
 

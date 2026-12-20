@@ -2,6 +2,7 @@
 
 [English](README.md) | [فارسی](README.fa.md)
 
+[![Download latest release](https://img.shields.io/badge/Download-latest%20release-00756c)](https://github.com/mrebrahimi16/nevisa/releases/latest)
 [![Desktop CI](https://github.com/mrebrahimi16/nevisa/actions/workflows/desktop.yml/badge.svg?event=push)](https://github.com/mrebrahimi16/nevisa/actions/workflows/desktop.yml)
 ![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-2563eb)
 ![Language](https://img.shields.io/badge/Language-Rust-b7410e)
@@ -56,7 +57,7 @@ File transcription does not type into the active window. The picker offers WAV, 
 
 ## Ubuntu GNOME
 
-Extract the Linux archive and run `./Nevisa` inside the extracted folder. Alternatively install the Debian package with `sudo apt install ./nevisa_0.1.0_amd64.deb` and run `nevisa`. Use a working PulseAudio service or PipeWire with pipewire-pulse. The GTK panel defaults to X11 and requires XWayland on Wayland sessions.
+Extract the Linux archive and run `./Nevisa` inside the extracted folder. Alternatively install the Debian package with `sudo apt install ./nevisa_0.1.2_amd64.deb` and run `nevisa`. Use a working PulseAudio service or PipeWire with pipewire-pulse. The GTK panel defaults to X11 and requires XWayland on Wayland sessions.
 
 For a global shortcut, bind `/usr/bin/nevisa --toggle` in GNOME Settings, or use the absolute path to the portable binary followed by `--toggle`. Focus the destination after launching Nevisa. AT-SPI must expose an editable field with no selection. If insertion fails, use Copy. Test short and long dictation, both languages, focus changes and microphone disconnects before relying on this port.
 
@@ -140,7 +141,7 @@ codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ```
 
-Pushing any Git tag triggers **Build desktop ports**. Branch pushes alone skip the workflow. For example, run `git tag v0.1.1` followed by `git push origin v0.1.1`. Download the Windows, Linux or macOS artifact from the resulting run under **Actions**. Microphone, desktop permissions and text insertion still need testing on each OS.
+Push a version tag such as `v0.1.2` to build Windows, Linux and macOS. After all three jobs pass, GitHub publishes four packages, generated release notes and `SHA256SUMS.txt` on the [Releases page](https://github.com/mrebrahimi16/nevisa/releases). Tags such as `v0.2.0-beta.1` and `v0.2.0-rc.1` create prereleases. Other tags build artifacts only. Branch pushes alone skip the workflow.
 
 ## Source and licenses
 
